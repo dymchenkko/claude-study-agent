@@ -638,7 +638,7 @@ def build_parser():
     s.add_argument("--port", type=int, default=0, help="port to listen on (default: any free port)")
     s.add_argument("--no-browser", action="store_true", help="only print the link")
     s.add_argument("--root", help="study folder to show (default: this one)")
-    s = command("plan", run_plan, "today's picks (the same list as the gui's Plan)")
+    s = command("plan", run_plan, "today's picks (the same list as the gui's Today card)")
     s.add_argument("subject", nargs="?", help="only this subject's picks")
     s.add_argument("--minutes", type=int, help="minutes / 5 picks (1 to 3)")
     s.add_argument("--json", action="store_true", help="print JSON (for /today)")
