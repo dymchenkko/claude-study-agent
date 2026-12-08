@@ -10,6 +10,8 @@ import io
 import json
 import re
 import secrets
+import shutil
+import subprocess
 import threading
 import webbrowser
 from datetime import date, datetime
@@ -206,6 +208,9 @@ MAX_UPLOAD = 4 * 1024 ** 3  # 4 GB: a long lecture video
 MAX_SCREEN = 25 * 1024 ** 2  # 25 MB: a screenshot or a phone photo
 SCREEN_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp"}
 SCREEN_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp"}
+# iPhone photos (HEIC) are accepted and saved as JPEG: neither the tutor nor most browsers can open HEIC.
+PHOTO_EXT = {".heic", ".heif"}
+PHOTO_MAX_SIDE = 2048  # larger gains nothing: Claude scales images down before looking at them
 
 
 def upload_name(name, kind="material"):
@@ -214,7 +219,7 @@ def upload_name(name, kind="material"):
     base = Path(str(name).replace("\\", "/")).name.strip()
     if not base or base.startswith(".") or any(c in base for c in "\0\r\n"):
         raise ValueError("bad file name")
-    allowed = SCREEN_EXT if kind == "screen" else sd.MATERIAL_EXT
+    allowed = SCREEN_EXT | PHOTO_EXT if kind == "screen" else sd.MATERIAL_EXT
     if Path(base).suffix.lower() not in allowed:
         kinds = ", ".join(sorted(allowed))
         what = "a screenshot" if kind == "screen" else "studied yet"
@@ -244,15 +249,40 @@ def save_upload(root, subject, name, stream, length, kind="material"):
                     raise ValueError(f"{base}: the upload was cut off")
                 f.write(chunk)
                 left -= len(chunk)
-        stem, ext, n = Path(base).stem, Path(base).suffix, 1
-        dest = folder / base
-        while dest.exists():
-            n += 1
-            dest = folder / f"{stem} ({n}){ext}"
+        if Path(base).suffix.lower() in PHOTO_EXT:
+            dest = _free_name(folder, Path(base).stem + ".jpg")
+            to_jpeg(tmp, dest, base)
+            return dest
+        dest = _free_name(folder, base)
         tmp.rename(dest)
         return dest
     finally:
         tmp.unlink(missing_ok=True)
+
+
+def _free_name(folder, base):
+    stem, ext, n = Path(base).stem, Path(base).suffix, 1
+    dest = folder / base
+    while dest.exists():
+        n += 1
+        dest = folder / f"{stem} ({n}){ext}"
+    return dest
+
+
+def to_jpeg(src, dest, shown):
+    """Convert an iPhone photo (HEIC) to JPEG with macOS's built-in sips, at most PHOTO_MAX_SIDE px."""
+    tip = "on the iPhone choose Settings → Camera → Formats → Most Compatible, or share the photo as JPEG"
+    sips = shutil.which("sips")
+    if not sips:
+        raise ValueError(f"{shown}: iPhone photos (HEIC) can only be converted on a Mac; {tip}")
+    try:
+        done = subprocess.run([sips, "-s", "format", "jpeg", "-s", "formatOptions", "85", "-Z", str(PHOTO_MAX_SIDE),
+                               str(src), "--out", str(dest)], capture_output=True, timeout=60)
+    except subprocess.TimeoutExpired:
+        done = None
+    if not done or done.returncode or not dest.is_file() or not dest.stat().st_size:
+        dest.unlink(missing_ok=True)
+        raise ValueError(f"{shown}: couldn't convert this photo; {tip}")
 
 
 def screen_file(root, subject, name):
