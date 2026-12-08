@@ -42,6 +42,7 @@
 | **Method** | Tutors, doesn't lecture | One idea at a time (≤ 150 words), then a 2–5 minute task. Hints before answers, honest grading. |
 | **Exams** | Mock exams in your format | Quizzes and full mock exams that match your course's real exam, with a weak-spot report and revision plan. |
 | **Recordings** | Transcribes lectures locally | Video and audio become timestamped text with whisper.cpp, on your machine. Paste a lecture link and it downloads it. |
+| **Dashboard** | A study notebook in your browser | `study gui`: chat with the tutor, today's 10-minute plan, deadlines with points at stake, and a Progress view with your course brain, mistakes and review rhythm. |
 | **Search** | Finds things by meaning | Optional offline semantic search: a question in Polish finds the English slide. Scanned PDFs are read with OCR. |
 
 ## 🎓 Who is this for
@@ -54,6 +55,22 @@ University and college students who learn from **their own course materials** an
   <img alt="Example /learn session: the tutor explains osmosis with a citation, gives a micro-task, grades a wrong answer, logs the mistake and offers a simpler step" src="docs/assets/session.svg" width="820">
   <br><sub>A <code>/learn</code> session on the included demo course: explanation with a citation, a micro-task, honest grading, and the mistake logged for review.</sub>
 </p>
+
+## 🖥️ Study dashboard
+
+<p align="center">
+  <img alt="study gui: subjects on the left, today's 10-minute plan and the tutor chat on an ivory dot-grid page (subject names blurred)" src="docs/assets/study-gui.jpg" width="820">
+  <br><sub><code>study gui</code>: the same tutor in a local web page. Subject and topic names are blurred in this screenshot.</sub>
+</p>
+
+`~/Study/.tools/study gui` opens a local page (only on your machine, with a private link):
+
+- **Tutor chat** for the subject you pick, with citations from your lectures. Drop in lecture files to add them, or screenshots to ask about them. **New chat** starts fresh; long chats restart on their own and carry the last messages over.
+- **Today:** about 10 minutes of picks across all subjects, the same list as `/today` and `study plan`.
+- **Focus:** a test or exam within 14 days (homework 7, lab 3) puts that subject in focus: it gets today's picks and the others wait.
+- **Progress:** exam dates, **Points at stake** from each subject's `deadlines.md`, the next three weeks of reviews, what moved since your last session, the course brain, mistakes to fix and your study rhythm. Subjects with no exam and a pile of reviews can be paused.
+- **Light on your plan limits:** the tutor here runs on Sonnet and loads only the study folder's own settings. `STUDY_TUTOR_MODEL=opus` changes the model.
+- **Optional:** with [Claude in Chrome](https://claude.com/chrome) the tutor can look at a course page in your browser. It never submits anything unless you ask.
 
 ## 🚀 Quick start
 
@@ -112,6 +129,8 @@ Everything the tutor knows about you is plain Markdown that you can read and edi
   .tools/study            ← helper: convert, search, doctor, setup
   .tools/semantic.py      ← optional local semantic search
   .tools/ocr.swift        ← OCR for scanned PDFs (macOS, Apple Vision)
+  .tools/gui.py, gui/     ← `study gui`, the dashboard
+  .tools/planner.py       ← today's picks and focus mode
   _template/              ← blank subject skeleton
   <Subject>/
     CLAUDE.md             ← course facts: exam date, format, lecturer emphasis
@@ -119,10 +138,14 @@ Everything the tutor knows about you is plain Markdown that you can read and edi
     syllabus.md           ← topic map with sources
     progress.md           ← level and next review date per topic
     mistakes.md           ← every wrong answer and the misconception behind it
+    events.jsonl          ← one line per graded activity: the timeline and "what moved"
+    links.json            ← which topic builds on which (course brain, plan order)
     materials/            ← your originals (never modified)
     converted/            ← searchable text with page / slide / [timestamp] markers
     exams/                ← generated quizzes and mock exams
-    sessions/             ← one short log per study session
+    sessions/             ← one short log per study session (and the dashboard's chat log)
+    screens/              ← screenshots you sent the tutor from the dashboard
+    diagrams/             ← draw.io files, only for subjects that need diagrams
 ```
 </details>
 
@@ -177,7 +200,7 @@ Measured on an M2 Pro with a real 24-file course (432 passages). Each search sta
 - **`/setup`:** downloads llama.cpp and the model once (~330 MB) and indexes existing subjects.
 - **`/ingest`:** embeds only new or changed files.
 - **Search:** the tutor calls `study search` in `/learn`, `/quiz`, `/exam`, `/review` and when you ask about a topic. It embeds your one question and returns the best passages with citations.
-- **Course map links:** `study links <Subject>` (or **Connect topics** in `study gui`) averages each topic's page embeddings, already in the index, and links every topic from its most similar earlier topics into `links.json`. No LLM: similar material is a hint, not proof, so delete links you disagree with. The daily plan (`study plan`, `/today`, the gui's Plan) uses them: a shaky topic whose prerequisite is weaker sends you to the prerequisite first ("Fix Gray code first: Karnaugh maps builds on it"), and the next new topic is one whose prerequisites are solid.
+- **Course map links:** `study links <Subject>` (or **Connect topics** in `study gui`) averages each topic's page embeddings, already in the index, and links every topic from its most similar earlier topics into `links.json`. No LLM: similar material is a hint, not proof, so delete links you disagree with. The daily plan (`study plan`, `/today`, the gui's Today card) uses them: a shaky topic whose prerequisite is weaker sends you to the prerequisite first ("Fix Gray code first: Karnaugh maps builds on it"), and the next new topic is one whose prerequisites are solid.
 - **Never:** for exact terms or formulas (those use exact-word search), for transcription (whisper.cpp), or for the teaching itself (Claude).
 
 **Upgrading from the PyTorch version:** run `study setup` once. Old indexes are rebuilt automatically on the first search, and `.tools/.venv` (~1 GB) plus the old model in `~/.cache/huggingface` (~1.5 GB) can be deleted.
@@ -195,10 +218,11 @@ Measured on an M2 Pro with a real 24-file course (432 passages). Each search sta
 ./.tools/study ingest "Biology"            # or: --url <video-link> for a recorded lecture
 ./.tools/study links "Biology"             # suggest course-map links from the local model (--write saves them)
 ./.tools/study draw "Biology" cell-cycle     # open a diagram in draw.io (--show prints its contents)
-./.tools/study gui                         # the dashboard: Plan (today's 3 picks, rhythm), Study (tutor), Reflect (map, replay)
+./.tools/study gui                         # the dashboard: tutor chat, today's plan, Progress (deadlines, brain, rhythm)
                                            # tutor runs on Sonnet to save your limit; STUDY_TUTOR_MODEL=opus (or empty = your default) to change
 ./.tools/study update                      # newest tools and skills (never touches your subjects)
 ./.tools/study plan                        # today's picks, the same list as the dashboard and /today
+./.tools/study list                        # your subjects
 ./.tools/study log "Biology" --topic "Osmosis" --kind recall --verdict correct --level 3 --interval 7
 ```
 
