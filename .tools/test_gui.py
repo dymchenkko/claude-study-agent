@@ -92,6 +92,40 @@ class Upload(unittest.TestCase):
         with self.assertRaises(ValueError):
             gui.save_upload(self.root, "PRI", "huge.png", io.BytesIO(b"x"), gui.MAX_SCREEN + 1, "screen")
 
+    @staticmethod
+    def png(w, h):
+        import struct, zlib
+        chunk = lambda k, d: struct.pack(">I", len(d)) + k + d + struct.pack(">I", zlib.crc32(k + d))
+        rows = b"".join(b"\0" + b"\x80\x20\x20" * w for _ in range(h))
+        return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+                + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+
+    @unittest.skipUnless(gui.shutil.which("sips"), "needs macOS sips")
+    def test_iphone_photo_is_saved_as_jpeg(self):
+        src = self.root / "src.png"
+        src.write_bytes(self.png(3000, 40))
+        heic = self.root / "IMG_0042.HEIC"
+        gui.subprocess.run(["sips", "-s", "format", "heic", str(src), "--out", str(heic)], capture_output=True, check=True)
+        data = heic.read_bytes()
+        dest = gui.save_upload(self.root, "PRI", "IMG_0042.HEIC", io.BytesIO(data), len(data), "screen")
+        self.assertEqual(dest, self.root / "PRI/screens/IMG_0042.jpg")
+        self.assertEqual(dest.read_bytes()[:2], b"\xff\xd8")  # a JPEG
+        self.assertEqual(sorted(p.name for p in dest.parent.iterdir()), ["IMG_0042.jpg"])  # no HEIC or temp left
+        width = gui.subprocess.run(["sips", "-g", "pixelWidth", str(dest)], capture_output=True, text=True).stdout
+        self.assertIn(str(gui.PHOTO_MAX_SIDE), width)
+        self.assertEqual(gui.screen_file(self.root, "PRI", "IMG_0042.jpg"), dest)
+        again = gui.save_upload(self.root, "PRI", "IMG_0042.heic", io.BytesIO(data), len(data), "screen")
+        self.assertEqual(again.name, "IMG_0042 (2).jpg")
+
+    def test_broken_iphone_photo_leaves_nothing(self):
+        with unittest.mock.patch.object(gui.shutil, "which", return_value=None), self.assertRaises(ValueError) as e:
+            gui.save_upload(self.root, "PRI", "IMG_1.heic", io.BytesIO(b"x"), 1, "screen")
+        self.assertIn("Most Compatible", str(e.exception))
+        if gui.shutil.which("sips"):
+            with self.assertRaises(ValueError):
+                gui.save_upload(self.root, "PRI", "IMG_2.heic", io.BytesIO(b"not a photo"), 11, "screen")
+        self.assertEqual(list((self.root / "PRI/screens").iterdir()), [])
+
     def test_screen_file_stays_in_screens(self):
         gui.save_upload(self.root, "PRI", "a.png", io.BytesIO(b"x"), 1, "screen")
         for bad in ("../progress.md", "../screens/a.png", ".hidden.png", "a.txt", "missing.png"):

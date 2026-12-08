@@ -464,8 +464,8 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; margin:
         <span id="drawBtns"></span>
       </div>
       <div class="compose"><div class="pending" id="pending" aria-label="Files to add"></div><div class="box">
-        <button class="attach" id="attach" title="Attach lecture files or screenshots (or drop / paste them here), add a note if you like, then Send" aria-label="Add lecture files or screenshots">📎</button>
-        <input type="file" id="fileInput" multiple hidden accept=".pdf,.pptx,.docx,.xlsx,.md,.txt,.mp4,.mov,.mkv,.webm,.m4a,.mp3,.wav,.png,.jpg,.jpeg,.gif,.webp">
+        <button class="attach" id="attach" title="Attach lecture files, screenshots or iPhone photos (or drop / paste them here), add a note if you like, then Send" aria-label="Add lecture files or screenshots">📎</button>
+        <input type="file" id="fileInput" multiple hidden accept=".pdf,.pptx,.docx,.xlsx,.md,.txt,.mp4,.mov,.mkv,.webm,.m4a,.mp3,.wav,.png,.jpg,.jpeg,.gif,.webp,.heic,.heif">
         <textarea id="input" placeholder="Ask your tutor… (Enter to send, Shift+Enter for a new line)" rows="2"></textarea>
         <button class="btn primary" id="send">Send</button>
       </div></div>
@@ -1475,7 +1475,7 @@ function renderChat() {
   attachBtn.textContent = c?.uploading ? `Adding ${c.uploading}…` : '📎';
   const pend = c?.pending ?? [];
   const kb = n => n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
-  document.getElementById('pending').innerHTML = pend.map((f, i) => `<span class="fchip" title="${esc(f.name)}">${isScreen(f) ? `<img src="${f._url ??= URL.createObjectURL(f)}" alt="">` : '📄'} <span>${esc(f.name)}</span>
+  document.getElementById('pending').innerHTML = pend.map((f, i) => `<span class="fchip" title="${esc(f.name)}">${isHeic(f) ? '📷' : isScreen(f) ? `<img src="${f._url ??= URL.createObjectURL(f)}" alt="">` : '📄'} <span>${esc(f.name)}</span>
     <small>${kb(f.size)}</small><button data-unstage="${i}" aria-label="Remove ${esc(f.name)}" ${running || c?.uploading ? 'disabled' : ''}>×</button></span>`).join('');
   input.placeholder = pend.length && pend.every(isScreen)
     ? 'Ask about the screenshot (optional), e.g. "is my diagram right?". Enter sends it.'
@@ -1543,7 +1543,8 @@ async function send(text, shown) {
 // Lecture files and screenshots: attaching (or dropping, or pasting a screenshot) only stages them under the
 // message box. Send uploads lecture files into <Subject>/materials/ and asks the tutor to /ingest them;
 // screenshots go to <Subject>/screens/ and the tutor looks at them with your note.
-const isScreen = f => /^image\/(png|jpe?g|gif|webp)$/.test(f.type) || /\.(png|jpe?g|gif|webp)$/i.test(f.name);
+const isScreen = f => /^image\/(png|jpe?g|gif|webp|heic|heif)$/.test(f.type) || /\.(png|jpe?g|gif|webp|heic|heif)$/i.test(f.name);
+const isHeic = f => /^image\/hei[cf]$/.test(f.type) || /\.hei[cf]$/i.test(f.name);  // iPhone photo: saved as JPEG
 function stage(files) {
   const name = state.current; files = [...files];
   if (!name || !files.length) return;
