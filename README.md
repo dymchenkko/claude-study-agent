@@ -143,7 +143,8 @@ Everything the tutor knows about you is plain Markdown that you can read and edi
     deadlines.md          ← graded items with dates and points: "Points at stake" and focus mode
     syllabus.md           ← topic map with sources
     progress.md           ← level and next review date per topic
-    mistakes.md           ← every wrong answer and the misconception behind it
+    mistakes.md           ← mistakes still being worked on, and the misconception behind each
+    mistakes-archive.md   ← mistakes proven fixed; searched by topic, never read whole
     events.jsonl          ← one line per graded activity: the timeline and "what moved"
     links.json            ← which topic builds on which (course brain, plan order)
     materials/            ← your originals (never modified)
@@ -229,6 +230,8 @@ Measured on an M2 Pro with a real 24-file course (432 passages). Each search sta
 ./.tools/study update                      # newest tools and skills (never touches your subjects)
 ./.tools/study plan                        # today's picks, the same list as the dashboard and /today
 ./.tools/study brief                       # focus, due reviews, weakest topic, next deadline (shown when Claude Code starts)
+./.tools/study tidy all                    # move proven-fixed mistakes to mistakes-archive.md (dry run; add --apply)
+./.tools/study mistakes "Biology" osmosis  # archived mistakes on a topic (--restore N brings one back)
 ./.tools/study list                        # your subjects
 ./.tools/study log "Biology" --topic "Osmosis" --kind recall --verdict correct --level 3 --interval 7
 ```
@@ -310,6 +313,8 @@ AI-written quiz questions are often wrong or give the answer away, and AI tutors
 <summary><b>How does the spaced repetition work?</b></summary>
 
 Each topic has a level and a review interval on the ladder 1 → 3 → 7 → 16 → 35 days. A correct recall moves it one step up; a miss sends it back to 1 day. `/today` and `/review` start with whatever is due.
+
+Mistakes have their own rule, because a corrected mistake often comes back a week later. A mistake counts as fixed only after 2 correct answers on different later days, the last one at least a week after the mistake. Two weeks after that, `study tidy` moves it to `mistakes-archive.md`, so the file the tutor reads every session holds only what you still need to work on. When you make a mistake, the tutor searches the archive by topic. If the same mistake is there, its row comes back marked "came back" instead of a new row. A mistake that comes back 3 times gets taught a different way.
 </details>
 
 ## 🗺️ Roadmap

@@ -35,8 +35,9 @@ For each pick:
    topic's Last studied is today, so stopping early loses nothing.
 
 **Finish (≈2 min, once at the end):** one exam-style question on the finished pick where I scored best.
-Log it like the rest (it is a recall on that topic). End with: what improved, what's due tomorrow, and a
-one-line suggestion for next time.
+Log it like the rest (it is a recall on that topic). Then run `~/Study/.tools/study tidy all --apply --quiet`
+(moves proven-fixed mistakes to the archive; say one line only if it moved something). End with: what
+improved, what's due tomorrow, and a one-line suggestion for next time.
 
 ## Classic flow (one subject, no picks)
 
@@ -48,6 +49,6 @@ one-line suggestion for next time.
    `syllabus.md`. Follow the teaching rules in `~/Study/CLAUDE.md`: explain small → micro-task → grade → adapt.
 5. **Finish (≈2 min):** one exam-style question on today's main topic.
 6. Update `progress.md`, `mistakes.md`, write `sessions/<today>.md` (append if it exists) and run `study log`.
-   End with: what improved, what's due tomorrow, and a one-line suggestion for next time.
+   Then run `~/Study/.tools/study tidy <Subject> --apply --quiet`. End with: what improved, what's due tomorrow, and a one-line suggestion for next time.
 
 If `syllabus.md` has no topics yet, tell me to run `/ingest <subject>` first (or offer to run it).
