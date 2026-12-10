@@ -44,10 +44,14 @@
 | **Recordings** | Transcribes lectures locally | Video and audio become timestamped text with whisper.cpp, on your machine. Paste a lecture link and it downloads it. |
 | **Dashboard** | A study notebook in your browser | `study gui`: chat with the tutor, today's 10-minute plan, deadlines with points at stake, and a Progress view with your course brain, mistakes and review rhythm. |
 | **Search** | Finds things by meaning | Optional offline semantic search: a question in Polish finds the English slide. Scanned PDFs are read with OCR. |
+| **Deadlines** | Knows what's at stake | List your tests, homework and labs with dates and points. A test within 14 days puts that course in focus: today's plan, reviews and mock questions all go to it, and the dashboard shows the points at stake. |
+| **Diagrams** | Draws and grades UML / ER | For courses that need diagrams: you draw in draw.io (app or browser), and the tutor reads the saved file and grades it, e.g. a wrong arrowhead or swapped multiplicities. |
 
 ## 🎓 Who is this for
 
 University and college students who learn from **their own course materials** and want a tutor grounded in those files rather than the open web — especially anyone revising for exams, taking several courses at once, or working with lecture recordings and scanned notes. If you have slides, PDFs and recordings but no time to turn them into flashcards, this builds the study loop for you.
+
+It also works for anyone who has to learn a pile of documents for a test: PhD qualifying exams, professional certifications, or the docs of a new job. Make each one a "subject" and give it an exam date.
 
 ## 📸 Example session
 
@@ -257,6 +261,12 @@ NotebookLM is great for asking questions about your sources and generating quizz
 </details>
 
 <details>
+<summary><b>How is it different from other Claude Code tutor skills?</b></summary>
+
+Most Claude Code tutor skills turn a document into notes and quiz you on it. Claude Study Agent is built around a whole course and its exam. It handles several courses at once, each with its own exam date, deadlines and exam format, and plans each day around whichever test is closest. It transcribes lecture recordings locally and reads scanned PDFs with OCR, so it teaches from what was actually said in class. Every explanation cites the page, slide or timestamp. It logs *why* each answer was wrong and re-tests it until it's fixed. It builds mock exams in your course's real format, grades diagrams you draw in draw.io, and gives you a local dashboard with today's plan and the points at stake.
+</details>
+
+<details>
 <summary><b>Do I need an API key? What does it cost?</b></summary>
 
 No API key. It runs on your existing Claude Pro or Max subscription through Claude Code, and sessions count towards your normal plan limits. Every other part (conversion, OCR, transcription, semantic search) is free and open-source and runs on your machine.
@@ -291,6 +301,16 @@ Yes. Each course is its own folder with its own exam date, topic map, progress a
 
 Each topic has a level and a review interval on the ladder 1 → 3 → 7 → 16 → 35 days. A correct recall moves it one step up; a miss sends it back to 1 day. `/today` and `/review` start with whatever is due.
 </details>
+
+## 🗺️ Roadmap
+
+Ideas we're considering, based on what students ask for in study tools:
+
+- **Anki export:** send the topics you keep missing to Anki as cards.
+- **One-line install:** install the skills without cloning into `~/Study`.
+- **Obsidian:** use an existing Obsidian vault as a subject's materials.
+
+**What do you want from it?** [Open an issue](https://github.com/dymchenkko/claude-study-agent/issues/new) with what you study and what's missing. It shapes what gets built next.
 
 ## 💡 Tips
 
