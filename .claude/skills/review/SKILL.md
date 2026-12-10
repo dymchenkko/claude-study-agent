@@ -21,6 +21,7 @@ argument-hint: "[subject|all] [count]"
 4. After my answer: ✅/⚠️/❌, the correct answer in 1–3 lines with a source citation.
 5. Reschedule each topic with the ladder 1 → 3 → 7 → 16 → 35 days: ✅ → next step (Level +1, max 5),
    ⚠️ → same interval again, ❌ → 1 day (Level −1, min 1) and log it in `mistakes.md`.
-   A mistake answered ✅ → mark `Fixed? ✅`.
+   A mistake answered ✅ on a later day than its last wrong answer → append today's date to its Checks
+   (`study tidy` decides when it is fixed). A ❌ follows the mistakes rule in `~/Study/CLAUDE.md`.
 6. Save `progress.md` / `mistakes.md` / session log, run `study log … --kind recall` once per topic (Event log
    rule in `~/Study/CLAUDE.md`), then show: `n reviewed · x correct · next due: …`.

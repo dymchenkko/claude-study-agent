@@ -41,6 +41,7 @@ import semantic  # noqa: E402  (standard library only)
 import diagram   # noqa: E402  (standard library only)
 import gui       # noqa: E402  (standard library only)
 import links     # noqa: E402  (standard library only)
+import mistakes  # noqa: E402  (standard library only)
 import planner   # noqa: E402  (standard library only)
 import studydata  # noqa: E402  (standard library only)
 
@@ -557,6 +558,59 @@ def study_root(a):
     return Path(a.root).expanduser() if getattr(a, "root", None) else ROOT
 
 
+def subject_folders(a):
+    root = study_root(a)
+    if a.subject.lower() == "all":
+        return [root / n for n in studydata.subject_names(root)]
+    if getattr(a, "root", None):
+        return [root / a.subject]
+    return [subject_dir(a.subject)]
+
+
+def run_tidy(a):
+    """Move proven-fixed mistakes to mistakes-archive.md. Dry run unless --apply."""
+    from datetime import date
+    today = date.today().isoformat()
+    for folder in subject_folders(a):
+        r = mistakes.tidy(folder, today, apply=a.apply, legacy=a.legacy)
+        if r.get("error"):
+            if not (a.quiet and "no mistakes table" in r["error"]):
+                print(f"{r['subject']}: {r['error']}")
+            continue
+        if a.quiet and not r["archived"] and not r["migrated"]:
+            continue
+        verb = "moved" if a.apply else "would move"
+        print(f"{r['subject']}: {r['before']} mistakes → {r['kept']} active, {verb} {r['archived']} to the archive"
+              + (" (converted to the new columns)" if r["migrated"] else ""))
+        for m in r["moved"] if a.verbose else []:
+            print(f"   → {m}")
+        for t in r["leeches"]:
+            print(f"   ⚠ came back 3+ times, teach it another way: {t}")
+    if not a.apply and not a.quiet:
+        print("Dry run: nothing changed. Add --apply to do it (a .bak copy of each file is kept).")
+
+
+def run_mistakes(a):
+    """Search the archive by topic words, or bring one archived mistake back."""
+    from datetime import date
+    folder = subject_folders(a)[0]
+    if a.restore:
+        try:
+            row = mistakes.restore(folder, a.restore, date.today().isoformat())
+        except ValueError as e:
+            sys.exit(str(e))
+        print(f"Back in mistakes.md (came back {row['Came back']}x): {row['Topic']} · {row['Why it was wrong'][:120]}")
+        return
+    if not (folder / mistakes.ARCHIVE).exists():
+        print("No archive yet: nothing to compare with. Add the mistake as a new row.")
+        return
+    hits = mistakes.search(folder, " ".join(a.words))
+    if not hits:
+        print("No archived mistake on this topic. Add it as a new row.")
+    for n, r in hits[:a.k]:
+        print(f"#{n}  {r['Date']} · {r['Topic']}\n     asked: {r['Question (short)'][:140]}\n     why wrong: {r['Why it was wrong'][:200]}")
+
+
 def run_plan(a):
     """Today's picks, the same list the gui's Plan shows."""
     from datetime import date
@@ -674,6 +728,20 @@ def build_parser():
     s.add_argument("--root", help=argparse.SUPPRESS)
     s = command("brief", run_brief, "focus, due reviews, weakest topic and next deadline (read-only)")
     s.add_argument("--hook", action="store_true", help="print JSON for a Claude Code SessionStart hook")
+    s.add_argument("--root", help=argparse.SUPPRESS)
+    s = command("tidy", run_tidy, "move proven-fixed mistakes to mistakes-archive.md (dry run unless --apply)")
+    s.add_argument("subject", help="a subject, or all")
+    s.add_argument("--apply", action="store_true", help="really move them (keeps .bak copies)")
+    s.add_argument("--legacy", choices=["archive", "recheck"],
+                   help="first run only: old ✅ rows go to the archive now, or stay until re-checked")
+    s.add_argument("--verbose", action="store_true", help="list each mistake that moves")
+    s.add_argument("--quiet", action="store_true", help="print only subjects where something moved")
+    s.add_argument("--root", help=argparse.SUPPRESS)
+    s = command("mistakes", run_mistakes, "find archived mistakes on a topic (is this mistake coming back?)")
+    s.add_argument("subject")
+    s.add_argument("words", nargs="*", help="the topic, in a few words")
+    s.add_argument("-k", type=int, default=5, help="how many (default 5)")
+    s.add_argument("--restore", type=int, metavar="N", help="bring archived mistake #N back into mistakes.md")
     s.add_argument("--root", help=argparse.SUPPRESS)
     s = command("log", run_log, "record one graded activity in <Subject>/events.jsonl")
     s.add_argument("subject")
