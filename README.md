@@ -43,7 +43,7 @@
 | **Trust** | Checks its own questions | Every quiz and mock-exam question is re-answered from its cited page before you see it; wrong, ambiguous or give-away questions are dropped. Grades the content, not length or confidence, and doesn't give in when you just insist. |
 | **Exams** | Mock exams in your format | Quizzes and full mock exams that match your course's real exam, with a weak-spot report and revision plan. |
 | **Recordings** | Transcribes lectures locally | Video and audio become timestamped text with whisper.cpp, on your machine. Paste a lecture link and it downloads it. |
-| **Dashboard** | A study notebook in your browser | `study gui`: chat with the tutor, today's 10-minute plan, deadlines with points at stake, and a Progress view with your course brain, mistakes and review rhythm. |
+| **Dashboard** | A study notebook in your browser | `study gui`: chat with the tutor, today's 10-minute plan with focus mode for close tests, and the course brain map beside the chat. |
 | **Search** | Finds things by meaning and exact words | Optional offline hybrid search (embeddings + BM25): a question in Polish finds the English slide, and an exact term or formula name still comes first. Scanned PDFs are read with OCR. |
 | **Daily brief** | Tells you where you stand | Opening Claude Code shows your reviews due, weakest topic and next deadline, in one short block. |
 | **Deadlines** | Knows what's at stake | List your tests, homework and labs with dates and points. A test within 14 days puts that course in focus: today's plan, reviews and mock questions all go to it, and the dashboard shows the points at stake. |
@@ -74,7 +74,7 @@ It also works for anyone who has to learn a pile of documents for a test: PhD qu
 - **Tutor chat** for the subject you pick, with citations from your lectures. Drop in lecture files to add them, or screenshots to ask about them. **New chat** starts fresh; long chats restart on their own and carry the last messages over.
 - **Today:** about 10 minutes of picks across all subjects, the same list as `/today` and `study plan`.
 - **Focus:** a test or exam within 14 days (homework 7, lab 3) puts that subject in focus: it gets today's picks and the others wait.
-- **Progress:** exam dates, **Points at stake** from each subject's `deadlines.md`, the next three weeks of reviews, what moved since your last session, the course brain, mistakes to fix and your study rhythm. Subjects with no exam and a pile of reviews can be paused.
+- **Course brain:** a map of the subject's topics beside the chat, showing what each topic needs and unlocks and how fresh it is. Click a topic to work on it.
 - **Light on your plan limits:** the tutor here runs on Sonnet and loads only the study folder's own settings. `STUDY_TUTOR_MODEL=opus` changes the model.
 - **Optional:** with [Claude in Chrome](https://claude.com/chrome) the tutor can look at a course page in your browser. It never submits anything unless you ask.
 
@@ -224,7 +224,7 @@ Measured on an M2 Pro with a real 24-file course (432 passages). Each search sta
 ./.tools/study ingest "Biology"            # or: --url <video-link> for a recorded lecture
 ./.tools/study links "Biology"             # suggest course-map links from the local model (--write saves them)
 ./.tools/study draw "Biology" cell-cycle     # open a diagram in draw.io (--show prints its contents)
-./.tools/study gui                         # the dashboard: tutor chat, today's plan, Progress (deadlines, brain, rhythm)
+./.tools/study gui                         # the dashboard: tutor chat, today's plan, course brain
                                            # tutor runs on Sonnet to save your limit; STUDY_TUTOR_MODEL=opus (or empty = your default) to change
 ./.tools/study update                      # newest tools and skills (never touches your subjects)
 ./.tools/study plan                        # today's picks, the same list as the dashboard and /today

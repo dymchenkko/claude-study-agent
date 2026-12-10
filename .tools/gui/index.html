@@ -62,23 +62,13 @@ body { -webkit-font-smoothing: antialiased; font-feature-settings: "cv11", "ss01
 .work > [hidden] { display: none !important; }
 .work > .main, .work > .study { flex: 1; min-height: 0; }
 
-/* ---------- one screen: the tutor is home; Progress slides in from the right ---------- */
+/* ---------- one screen: the tutor ---------- */
 .work { position: relative; }
 .work > .study { margin-top: 0; }
 .study > [hidden] { display: none !important; }
-.prog { color: var(--ink); font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
-.prog .live { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
+
 .tutor header { padding-right: max(var(--gutter), 60px); }
-.scrim { position: absolute; inset: 0; z-index: 5; background: #0a0a0e33; animation: fadein .25s ease both; }
-.progress-panel { position: absolute; top: 0; right: 0; bottom: 0; z-index: 6; width: min(1040px, 100%); display: flex; flex-direction: column;
-  background: var(--paper); border-left: 1px solid var(--line); box-shadow: -24px 0 60px -30px #000; animation: slidein .45s cubic-bezier(.05,.7,.1,1) both; }
-.progress-panel[hidden], .scrim[hidden] { display: none; }
-.pp-head { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 16px 64px 12px 36px; border-bottom: 1px solid var(--line); }
-.pp-head h2 { font-size: 20px; }
-.pp-close { border: 1px solid var(--line); background: var(--surface); border-radius: 99px; width: 34px; height: 34px; font-size: 18px; line-height: 1; }
-.progress-panel .main { flex: 1; min-height: 0; }
-.progress-panel section { margin-top: 28px; }
-@keyframes slidein { from { transform: translateX(48px); } }
+
 .today-card { max-width: none; margin: 16px var(--gutter) 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); flex: none; }
 .tc-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 10px; }
 .tc-head .total { margin-left: auto; flex: none; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -94,10 +84,6 @@ body { -webkit-font-smoothing: antialiased; font-feature-settings: "cv11", "ss01
 .today-card.done .picks, .today-card.done .btn { display: none; }
 .focus-line { font-size: 13px; color: var(--muted); margin: -2px 0 8px; }
 .focus-line b { color: var(--accent); }
-.session-notes { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px 20px; box-shadow: var(--shadow); }
-.session-notes ul, .session-notes ol { margin: 4px 0 8px; padding-left: 20px; } .session-notes li { margin-bottom: 4px; }
-.session-notes h4 { margin: 12px 0 4px; font-family: var(--head); font-size: 15px; font-weight: 650; }
-.session-notes p { margin: 0 0 8px; }
 
 /* ---------- left rail: subjects (Anki deck list + a mini course strip) ---------- */
 .rail { border-right: 1px solid var(--line); padding: 20px 14px; overflow-y: auto; }
@@ -132,8 +118,6 @@ body { -webkit-font-smoothing: antialiased; font-feature-settings: "cv11", "ss01
 .chip { font-size: 13px; border: 1px solid var(--line); border-radius: 99px; padding: 2px 10px; color: var(--muted); background: var(--surface); }
 .chip.hot { border-color: transparent; background: var(--due-soft); color: var(--due-text); font-weight: 600; }
 section { margin-top: 30px; }
-.sec-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
-.sec-head h3 { font-size: 20px; flex: 1; }
 
 .btn { border: 1px solid var(--line); background: var(--raised); border-radius: 10px; padding: 8px 14px; font-weight: 600; }
 .btn:hover { border-color: var(--faint); }
@@ -146,9 +130,7 @@ section { margin-top: 30px; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--muted); }
 .legend span { display: inline-flex; align-items: center; gap: 5px; }
 .legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
-.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
-.seg button { background: none; border: 0; padding: 4px 12px; font-size: 13px; color: var(--muted); }
-.seg button.on { background: var(--surface); color: var(--ink); font-weight: 600; }
+
 .focus { margin-top: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; box-shadow: var(--shadow); }
 .focus h4 { margin: 0 0 6px; font-family: var(--head); font-size: 18px; font-weight: 650; letter-spacing: -.02em; }
 .focus .facts { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--muted); margin-bottom: 8px; }
@@ -159,19 +141,9 @@ th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--lin
 th { font-size: 12px; color: var(--muted); font-weight: 600; }
 tr:last-child td { border-bottom: 0; }
 tr.click { cursor: pointer; } tr.click:hover td { background: var(--paper); }
-.lv { display: inline-flex; gap: 2px; } .lv i { width: 14px; height: 8px; border-radius: 2px; background: var(--m0); }
 
 /* Mistakes as flip cards (flashcard pattern) */
-.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
-.card { text-align: left; background: var(--surface); border: 1px solid color-mix(in oklch, var(--bad) 40%, var(--line));
-  border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
-.card .t { font-size: 12px; font-weight: 600; color: var(--bad); }
-.card .q { font-weight: 600; font-size: 14px; }
-.card .hint { font-size: 12px; color: var(--faint); margin-top: auto; }
-.card .ans { font-size: 13px; }
-.card .why { font-size: 13px; background: var(--bad-soft); border-radius: 8px; padding: 6px 8px; }
-.card .src { font-size: 12px; color: var(--muted); }
-.card.fixed { border-color: color-mix(in oklch, var(--good) 40%, var(--line)); opacity: .75; }
+
 details summary { cursor: pointer; color: var(--muted); font-size: 13px; margin: 12px 0 8px; }
 .empty { color: var(--muted); padding: 14px 0; }
 
@@ -269,48 +241,18 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; margin:
 .btn:disabled { opacity: .45; cursor: not-allowed; }
 
 /* points at stake: deadlines.md of every subject */
-.stakes { max-width: 760px; display: grid; gap: 6px; }
-.stakes .sub { color: var(--muted); font-size: 14px; margin: 4px 0 8px; }
-.stake { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 14px;
-  background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
-.stake.infocus { border-color: var(--accent); }
-.stake .when { font-size: 12.5px; font-weight: 650; border-radius: 99px; padding: 2px 8px; text-align: center; white-space: nowrap; background: var(--m0); color: var(--muted); font-variant-numeric: tabular-nums; }
-.stake .when.soon { background: var(--bad-soft); color: var(--bad); }
-.stake .when.near { background: var(--due-soft); color: var(--due-text); }
-.stake .what { min-width: 0; font-weight: 600; }
-.stake .what small { display: block; font-weight: 400; font-size: 12.5px; color: var(--muted); }
-.stake .acts { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
-.stake input { font: inherit; font-size: 13px; color: var(--ink); background: var(--raised); border: 1px solid var(--line); border-radius: 8px; padding: 3px 6px; }
-@media (max-width: 640px) { .stake { grid-template-columns: minmax(0, 1fr); } .stake .acts { justify-content: flex-start; } }
 
 /* prompts: exam dates and pausing */
-.prompt { margin-top: 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; box-shadow: var(--shadow); max-width: 760px; }
-.prompt h4 { margin: 0 0 4px; font-family: var(--head); font-size: 17px; font-weight: 650; letter-spacing: -.015em; }
-.prompt p { margin: 0 0 12px; color: var(--muted); font-size: 14px; }
-.prompt.warm { background: var(--due-soft); border-color: transparent; }
-.exam-row { display: grid; grid-template-columns: 90px auto 1fr; gap: 8px 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
-.exam-row:first-of-type { border-top: 0; }
-.exam-row b { font-weight: 650; }
-.exam-row .acts { display: flex; flex-wrap: wrap; gap: 6px; }
-.exam-row input { font: inherit; font-size: 14px; color: var(--ink); background: var(--raised); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; min-height: 34px; }
+
 .link-btn { background: none; border: 0; color: var(--muted); font-size: 13px; text-decoration: underline; padding: 4px 6px; }
 .link-btn:hover { color: var(--accent); }
 
 /* rhythm timeline (board D) */
-.rhythm-head { font-size: 15px; color: var(--muted); margin: -4px 0 14px; }
-.raxis { position: relative; height: 20px; margin: 0 108px 2px 90px; font-size: 12px; color: var(--muted); }
-.raxis span { position: absolute; transform: translateX(-50%); white-space: nowrap; } .raxis span:first-child { transform: none; } .raxis span:last-child { transform: translateX(-100%); }
-.rrow { display: grid; grid-template-columns: 72px minmax(0, 1fr) 92px; align-items: center; gap: 14px; width: 100%; min-height: 54px; padding: 0 12px;
-  border: 0; border-radius: 12px; background: transparent; text-align: left; }
-.rrow:hover, .rrow.on { background: var(--surface); box-shadow: var(--shadow); }
-.rrow .code { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 .track { position: relative; display: block; height: 28px; }
 .track .base { position: absolute; left: 0; right: 0; top: 13px; height: 2px; background: var(--line); }
 .track .fade { position: absolute; top: 9px; height: 10px; border-radius: 0 6px 6px 0; background: linear-gradient(90deg, var(--accent), transparent); opacity: .55; }
 .track .sess { position: absolute; top: 6px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--paper); }
-.rrow .count { text-align: right; font-size: 13px; line-height: 1.2; color: var(--muted); }
-.rrow .count b { font-size: 16px; color: var(--ink); } .rrow .count b.hot { color: var(--due-text); }
-.rrow.paused .track { opacity: .45; }
 
 /* ---------- Study: strip | tutor | divider | map ---------- */
 .study { display: flex; min-height: 0; min-width: 0; }
@@ -333,22 +275,11 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; margin:
 .mapside .bar span { flex: 1; }
 
 /* ---------- Reflect: what moved, connected map, replay (board F) ---------- */
-.moved { margin-bottom: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px; box-shadow: var(--shadow); }
-.moved h4 { margin: 0 0 8px; font-family: var(--head); font-size: 15px; font-weight: 650; }
-.moved ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 14px; }
-.moved .v { display: inline-block; width: 18px; }
-.moved .lv-ch { color: var(--muted); }
+
 .warn { font-size: 13px; color: var(--due-text); margin: 6px 0; }
 .map-tools { display: flex; align-items: center; gap: 6px; }
 .zoom { width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--line); background: var(--raised); font-weight: 700; }
-.replay { display: flex; align-items: center; gap: 14px; margin: 14px 0 6px; }
-.play { flex: none; width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; }
-.replay .rinfo { flex: 1; min-width: 0; }
-.replay .rhead { font-family: var(--head); font-weight: 650; font-size: 17px; letter-spacing: -.015em; }
-.replay .rsub { font-size: 13px; color: var(--muted); }
-.replay input[type=range] { width: 100%; accent-color: var(--accent); margin: 4px 0 0; }
-.rticks { position: relative; height: 10px; }
-.rticks i { position: absolute; top: 1px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--accent); opacity: .7; }
+
 .legend .fr { width: 40px; background: linear-gradient(90deg, var(--m0), var(--m4)); }
 
 /* ---------- Dark panels: the course brain and the review timeline. Always dark, in both page themes.
@@ -398,18 +329,10 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; margin:
 .mapside .sky-stage { flex: 1; height: auto; min-height: 0; }
 .night .empty { color: var(--n-muted); padding: 16px; }
 /* the review timeline: one row per scheduled topic, a memory wave that fades and jumps back at each review */
-.tl { overflow-x: auto; padding: 4px 0 2px; }
-.tl svg { display: block; min-width: 780px; width: 100%; height: auto; }
-.tl text { font-family: var(--sans); fill: var(--n-ink); }
-.tl .muted { fill: var(--n-muted); } .tl .faint { fill: var(--n-faint); } .tl .b { font-weight: 700; }
-.tl .row { cursor: pointer; } .tl .row .hit { fill: transparent; }
-.tl .row:hover .hit, .tl .row.hl .hit { fill: #ffffff10; }
-.tl .wave { stroke-dasharray: 1; stroke-dashoffset: 1; animation: sweep 1.1s cubic-bezier(.3,.7,.2,1) forwards; }
-.tl .fill { animation: fadein 1.1s ease-out both; }
-.tl .now { animation: breathe 1.6s ease-in-out infinite; }
+
 @keyframes sweep { to { stroke-dashoffset: 0; } }
 @keyframes fadein { from { opacity: 0; } }
-.tl-more { font-size: 12.5px; color: var(--n-muted); padding: 2px 14px 10px; }
+
 @media (prefers-reduced-motion: reduce) {
   .breathe, .tl .wave, .tl .fill, .tl .now { animation: none; stroke-dashoffset: 0; }
 }
@@ -419,7 +342,7 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; margin:
 }
 @media (max-width: 720px) {
   .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: 100dvh; }
-  .pp-head { padding: 12px 56px 10px 16px; }
+
   .rail { border-right: 0; border-bottom: 1px solid var(--line); padding: 14px 16px; display: flex; gap: 8px; overflow-x: auto; padding-right: 56px; }
   .brand { display: none; }
   #subjects { display: flex; gap: 8px; }
@@ -427,9 +350,7 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; margin:
   .main { padding: 20px 16px 40px; }
   .head h2 { font-size: 28px; }
   .pick { grid-template-columns: 32px minmax(0, 1fr); } .pick .mins { display: none; }
-  .rrow { grid-template-columns: 44px minmax(0, 1fr) 64px; gap: 8px; padding: 0 4px; }
-  .raxis { margin: 0 72px 4px 52px; }
-  .exam-row { grid-template-columns: 1fr; }
+
   .today h2 { font-size: 26px; }
   .study { flex-direction: column; } .topic-strip { display: none !important; }
   .divider, .mapside { display: none !important; } .tutor { flex: 1 1 auto !important; }
@@ -471,11 +392,10 @@ h1, h2, h3 { font-weight: 600; letter-spacing: -.012em; }
 .box { background: var(--surface); border-radius: 12px; box-shadow: var(--shadow); }
 .box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .fchip { background: var(--m0); color: var(--ink); }
-.progress-panel { background: var(--paper); box-shadow: -20px 0 50px -30px oklch(21% 0.012 265 / .35); }
-.scrim { background: oklch(21% 0.012 265 / .12); }
+
 .pp-head h2, .head h2, .sec-head h3 { font-family: var(--head); }
 .prompt, .focus, .session-notes, .stake, table { box-shadow: none; }
-.prompt.warm { background: var(--due-soft); }
+
 .chip.hot { background: var(--due-soft); }
 :root[data-theme="dark"] .bubble.me { color: var(--ink); }
 :root[data-theme="dark"] .subj:hover { background: var(--surface); }
@@ -541,8 +461,7 @@ h1, h2, h3 { font-weight: 600; letter-spacing: -.012em; }
 .btn.primary:hover { background: oklch(34% 0.12 18); }
 .subj.active { background: var(--surface); box-shadow: var(--shadow); }
 .rail { background: var(--paper); }
-.progress-panel { background: var(--paper); }
-.pp-head h2 { font-family: var(--gothic); font-weight: 400; font-size: 28px; letter-spacing: 0; }
+
 .head h2, .sec-head h3, .prompt h4, .focus h4 { font-family: var(--serif); font-weight: 600; }
 .cite { background: var(--hl); color: var(--hl-ink); font-family: var(--serif); font-style: italic; font-size: 14px; border-radius: 2px; }
 </style>
@@ -561,7 +480,6 @@ h1, h2, h3 { font-weight: 600; letter-spacing: -.012em; }
     <div class="tutor" id="tutor">
       <header><div><h3 id="tutorTitle">Tutor</h3><div class="muted" id="tutorSub">Your tutor · answers come from your lectures</div></div>
         <label class="topic-pick">Topic <select id="topicSel"></select></label>
-        <button class="newchat prog" id="progressBtn" data-view="progress" title="Your plan, the course brain, what moved">Progress</button>
         <button class="newchat" id="newChat" title="Start a fresh conversation">New chat</button></header>
       <div class="today today-card" id="todayPlan"></div>
       <div class="log" id="log"></div>
@@ -589,41 +507,6 @@ h1, h2, h3 { font-weight: 600; letter-spacing: -.012em; }
     <button class="mapToggle" id="mapToggle" hidden></button>
   </section>
 
-  <div class="scrim" id="scrim" data-view="study" hidden></div>
-  <aside class="progress-panel" id="progress" aria-label="Progress" hidden>
-    <div class="pp-head"><h2>Progress</h2><button class="pp-close" data-view="study" aria-label="Close progress">×</button></div>
-    <main class="main" id="view-plan">
-    <div id="prompts"></div>
-    <section id="stakesBox"></section>
-    <section>
-      <div class="head"><h2 id="title">Loading…</h2><div class="chips" id="facts"></div></div>
-      <div class="sec-head"><h3>Next three weeks</h3></div>
-      <div class="night" id="timelineBox"></div>
-      <div class="night" id="planSky" hidden></div>
-      <div id="planFocus" hidden></div>
-    </section>
-    <section id="view-reflect">
-      <div class="head"><h2 id="reflectTitle">What moved</h2></div>
-      <div id="moved"></div>
-      <div id="notes"></div>
-      <div class="sec-head"><h3>Course brain</h3>
-        <span class="map-tools" id="mapTools"></span>
-        <div class="seg" id="mapMode"><button data-mode="map" class="on">Map</button><button data-mode="list">List</button></div></div>
-      <div id="replay"></div>
-      <div id="warnings"></div>
-      <div id="map" class="night"></div>
-      <div id="focus"></div>
-    </section>
-    <section>
-      <div class="sec-head"><h3>Mistakes to fix</h3><span class="muted" id="mistakeCount"></span></div>
-      <div id="mistakes"></div>
-    </section>
-    <section>
-      <div class="sec-head"><h3>Your rhythm</h3></div>
-      <div id="rhythm"></div>
-    </section>
-    </main>
-  </aside>
   </div>
 </div>
 
@@ -636,20 +519,11 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const LEVEL = ['not started', 'seen', 'shaky', 'ok', 'solid', 'mastered'];
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } },
                 set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
-let state = { list: null, current: null, detail: null, mode: 'map', sel: null, flipped: new Set(), view: 'study',
-  day: null, playing: null, mapOpen: false };
+let state = { list: null, current: null, detail: null, view: 'study', mapOpen: false };
 
-function setView(view) {
-  // One screen: the tutor is always there. 'plan', 'reflect' and 'progress' open the Progress panel.
-  const open = view !== 'study', panel = document.getElementById('progress');
-  state.view = open ? 'progress' : 'study';
-  panel.hidden = !open; document.getElementById('scrim').hidden = !open;
-  document.getElementById('progressBtn').setAttribute('aria-expanded', open);
-  if (open) {
-    if (view === 'reflect') document.getElementById('view-reflect').scrollIntoView({ block: 'start' });
-    else document.getElementById('view-plan').scrollTop = 0;
-    panel.querySelector('.pp-close').focus({ preventScroll: true });
-  } else { layoutStudy(); logEl.scrollTop = logEl.scrollHeight; input.focus(); }
+function setView() {
+  // One screen: the tutor. Kept as a function so callers can return to it after opening a pick.
+  state.view = 'study'; layoutStudy(); logEl.scrollTop = logEl.scrollHeight; input.focus();
 }
 
 const fmtDay = (iso, opts = { day: 'numeric', month: 'short' }) => new Date(iso + 'T12:00').toLocaleDateString(undefined, opts);
@@ -707,7 +581,7 @@ function renderToday() {
   const head = !left.length ? 'Done for today'
     : rhythm.overdue ? `${rhythm.overdue} topic${rhythm.overdue === 1 ? ' is' : 's are'} overdue. ${left.length === 1 ? 'This one is' : `These ${left.length} are`} enough today.`
     : `Nothing overdue. ${left.length} short pick${left.length === 1 ? '' : 's'} for today.`;
-  const sub = !left.length ? `All ${picks.length} picks finished. Anything more is a bonus. Open Progress for what moved.`
+  const sub = !left.length ? `All ${picks.length} picks finished. Anything more is a bonus.`
     : 'Picked from your open mistakes, exam dates and what has waited longest. The rest can wait without you falling behind.';
   el.classList.toggle('done', !left.length);
   const fo = state.list.focus ?? [], quiet = state.list.subjects.filter(s => s.quiet).map(s => s.name);
@@ -727,93 +601,6 @@ function renderToday() {
 }
 
 const inDays = d => d === 0 ? 'today' : d === 1 ? 'tomorrow' : d < 0 ? `${-d} days ago` : `in ${d} days`;
-const num = n => n == null ? '' : String(+n.toFixed(1));
-const stakePrompt = r => `Help me with "${r.item}" in ${r.subject}${r.date ? ` (due ${r.date})` : ''}${r.points != null ? `, ${num(r.points)} points` : ''}. `
-  + 'Check deadlines.md and my materials, then start with one small step.';
-
-function renderStakes() {
-  const rows = state.list.stakes ?? [], el = document.getElementById('stakesBox'), cur = state.current;
-  const focus = new Set((state.list.focus ?? []).map(f => f.subject));
-  if (!rows.length) {
-    el.innerHTML = `<div class="stakes"><h3>Points at stake</h3>
-      <p class="sub">Nothing yet. Graded homework, tests and exams go into each subject's <code>deadlines.md</code>, with dates and points.
-      Then the most points per remaining day come first, and a subject with a close test goes into focus.</p>
-      ${cur ? `<div><button class="btn small" data-fill-deadlines="${esc(cur)}">Ask the tutor to fill in ${esc(cur)}</button></div>` : ''}</div>`;
-    return;
-  }
-  el.innerHTML = `<div class="stakes"><h3>Points at stake</h3>
-    <p class="sub">Most points per remaining day first. Items without a date can't be ranked yet: add the date when you know it.</p>
-    ${rows.map((r, i) => {
-      const cls = r.days == null || r.days < 0 ? '' : r.days <= 7 ? 'soon' : r.days <= 21 ? 'near' : '';
-      const pts = r.got != null ? `${num(r.got)}/${num(r.points)} pts` : r.points != null ? `${num(r.points)} pts` : '';
-      const meta = [r.kind, pts, r.need != null ? `need ${num(r.need)}` : '', r.notes].filter(Boolean).join(' · ');
-      return `<div class="stake ${focus.has(r.subject) ? 'infocus' : ''}">
-        <span class="when ${cls}" title="${esc(r.date ?? 'no date')}">${r.date ? esc(r.days < 0 ? 'passed' : inDays(r.days)) : 'date?'}</span>
-        <span class="what"><span class="tag">${esc(r.subject)}</span>${esc(r.item)}<small>${esc(meta)}</small></span>
-        <span class="acts">${r.date ? '' : `<input type="date" aria-label="Date for ${esc(r.item)}" data-stake-date="${i}"><button class="btn small" data-stake-save="${i}">Save</button>`}
-          <button class="btn small ${r.days != null && r.days >= 0 && r.days <= 7 ? 'primary' : ''}" data-stake="${i}">Work on it</button></span>
-      </div>`; }).join('')}</div>`;
-}
-
-function renderPrompts() {
-  const { prompts: pr, subjects } = state.list, out = [];
-  if (pr.exam.length) out.push(`<div class="prompt"><h4>When are your exams?</h4>
-    <p>The planner ranks topics by how close each exam is. Without a date, every subject counts the same.</p>
-    ${pr.exam.map(x => `<div class="exam-row"><b>${esc(x.subject)}</b>
-      <input type="date" aria-label="${esc(x.subject)} exam date" data-exam-date="${esc(x.subject)}">
-      <span class="acts"><button class="btn small" data-exam-save="${esc(x.subject)}">Save</button>
-        <button class="btn small" data-exam="${esc(x.subject)}" data-value="unknown">Unknown</button>
-        <button class="btn small" data-exam="${esc(x.subject)}" data-value="none">No exam</button>
-        <button class="link-btn" data-dismiss="${esc(x.key)}">Not now</button></span></div>`).join('')}
-    ${pr.exam.some(x => x.past) ? '<p style="margin:8px 0 0">The saved date has passed for some subjects. Add the next one (a resit) or choose No exam.</p>' : ''}</div>`);
-  for (const x of pr.pause) out.push(`<div class="prompt warm"><h4>${esc(x.subject)} has no exam and ${x.due} overdue reviews</h4>
-    <p>They add to the pile without helping your grade. Pausing keeps them out of today's plan, /today and /review until you resume.</p>
-    <span class="acts" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small primary" data-reviews="${esc(x.subject)}" data-action="pause">Pause ${esc(x.subject)} reviews</button>
-      <button class="link-btn" data-dismiss="${esc(x.key)}">Not now</button></span></div>`);
-  for (const s of subjects.filter(s => s.paused)) out.push(`<div class="prompt"><h4>${esc(s.name)} reviews are paused${s.pausedSince ? ` since ${esc(fmtDay(s.pausedSince))}` : ''}</h4>
-    <p>Resuming counts overdue days from the resume date, so ${esc(s.name)} won't flood the plan.</p>
-    <button class="btn small" data-reviews="${esc(s.name)}" data-action="resume">Resume ${esc(s.name)} reviews</button></div>`);
-  document.getElementById('prompts').innerHTML = out.join('');
-}
-
-function renderRhythm() {
-  const r = state.list.rhythm, el = document.getElementById('rhythm');
-  if (!r.rows.length) { el.innerHTML = '<div class="empty">Your sessions show up here once you start studying.</div>'; return; }
-  const pct = day => +(day / (r.days - 1) * 100).toFixed(2);
-  const ticks = [0, 0.25, 0.5, 0.75, 1].map(f => Math.round(f * (r.days - 1)));
-  el.innerHTML = `<div class="rhythm-head">${r.overdue} of your ${r.started} started topics are overdue · sessions on ${r.sessionDays} of the last ${r.days} days.
-      Each dot is a session; the fading band is the time since you last opened that subject.</div>
-    <div class="raxis">${ticks.map(t => `<span style="left:${pct(t)}%">${t === r.days - 1 ? 'Today' : esc(fmtDay(addDays(r.start, t)))}</span>`).join('')}</div>
-    ${r.rows.map(row => {
-      const lastIdx = row.last ? Math.max(daysBetween(r.start, row.last), 0) : 0;
-      return `<button class="rrow ${row.name === state.current ? 'on' : ''} ${row.paused ? 'paused' : ''}" data-name="${esc(row.name)}"
-        aria-label="${esc(row.name)}: ${row.days.length} session days in this window, ${row.due} of ${row.started} started topics overdue${row.paused ? ', reviews paused' : ''}">
-        <span class="code">${esc(row.name)}</span>
-        <span class="track"><span class="base"></span>
-          ${row.last ? `<span class="fade" style="left:${pct(lastIdx)}%;width:${(100 - pct(lastIdx)).toFixed(2)}%"></span>` : ''}
-          ${row.days.map(d => `<span class="sess" style="left:${pct(d)}%"></span>`).join('')}</span>
-        <span class="count">${row.paused ? 'paused' : `<b class="${row.due ? 'hot' : ''}">${row.due}</b> of ${row.started}<br>overdue`}</span>
-      </button>`; }).join('')}`;
-}
-
-function renderMistakes(d) {
-  const open = d.mistakes.filter(m => !m.fixed), fixed = d.mistakes.filter(m => m.fixed);
-  document.getElementById('mistakeCount').textContent = open.length ? `${open.length} open` : '';
-  const card = (m, i, isFixed) => {
-    const shown = isFixed || state.flipped.has(i);
-    return `<button class="card ${isFixed ? 'fixed' : ''}" ${isFixed ? '' : `data-flip="${i}"`}>
-      <span class="t">${esc(m.topic)} · ${esc(m.date)}</span>
-      <span class="q">${esc(m.question)}</span>
-      ${shown ? `${m.answer ? `<span class="ans muted">You said: ${esc(m.answer)}</span>` : ''}
-        ${m.why ? `<span class="why">${esc(m.why)}</span>` : ''}${m.source ? `<span class="src">${esc(m.source)}</span>` : ''}`
-        : '<span class="hint">Answer it in your head, then tap to check</span>'}
-    </button>`;
-  };
-  document.getElementById('mistakes').innerHTML = !d.mistakes.length ? '<div class="empty">No mistakes logged yet.</div>' :
-    (open.length ? `<div class="cards">${open.map((m, i) => card(m, i, false)).join('')}</div>` : '<div class="empty">All mistakes fixed ✅</div>') +
-    (fixed.length ? `<details><summary>${fixed.length} fixed</summary><div class="cards">${fixed.map((m, i) => card(m, i, true)).join('')}</div></details>` : '');
-}
-
 // ---------- the current topic (Study) ----------
 const topicKey = s => `study-topic-${s}`;
 function currentTopic(d = state.detail) {
@@ -850,7 +637,7 @@ function renderStudyBits() {
     : drawing ? `<button class="go" data-draw="saved" ${running ? 'disabled' : ''} title="Ask the tutor to grade the diagram you saved"><svg class="ico"><use href="#i-check"/></svg>I've saved it, grade it</button>`
     : `<button data-draw="drawing" ${running ? 'disabled' : ''} title="A drawing task in draw.io"><svg class="ico"><use href="#i-pen"/></svg>Draw it</button>`);
   document.getElementById('mapToggle').classList.toggle('on', state.mapOpen);
-  if (state.mapOpen) renderMapInto(document.getElementById('mapSide'), d, true);
+  if (state.mapOpen) renderMapInto(document.getElementById('mapSide'), d);
   layoutStudy();
 }
 
@@ -864,36 +651,7 @@ function layoutStudy() {
   tutor.style.flex = `0 0 ${Math.round(w)}px`;
 }
 
-// ---------- Reflect ----------
-function renderNotes(d) {
-  const n = d.notes;
-  document.getElementById('reflectTitle').textContent = n
-    ? (n.date === state.list.today ? `${d.name} · today` : `${d.name} · last session ${fmtDay(n.date, { day: 'numeric', month: 'long' })}`)
-    : `${d.name} · reflect`;
-  document.getElementById('notes').innerHTML = n
-    ? `<div class="session-notes">${md(n.text)}</div>`
-    : `<div class="empty">No session notes for ${esc(d.name)} yet. They appear here after your first session.</div>`;
-  const mv = d.moved, V = { correct: '✅', partly: '⚠️', wrong: '❌' };
-  document.getElementById('moved').innerHTML = (mv && mv.items.length ? `<div class="moved">
-      <h4>What moved · ${mv.date === state.list.today ? 'today' : esc(fmtDay(mv.date, { day: 'numeric', month: 'long' }))}</h4>
-      <ul>${mv.items.map(x => `<li><span class="v">${V[x.verdict] ?? ''}</span><b>${esc(x.topic)}</b>
-        <span class="lv-ch">${x.before === null ? `new, level ${x.after}` : x.before === x.after ? `stays at level ${x.after}` : `level ${x.before} → ${x.after}`}
-        · ${esc(x.kinds.join(', '))}</span></li>`).join('')}</ul></div>` : '') +
-    (d.unlogged ? `<div class="warn">${d.unlogged} topic${d.unlogged === 1 ? ' was' : 's were'} studied without an entry in the event log, so they aren't in What moved or the replay. The tutor logs with <code>study log</code> when it saves progress.</div>` : '');
-}
-
-// Freshness per topic on `day` (null = today, from progress.md). Earlier days come from events.jsonl.
-function freshAt(d, day) {
-  if (!day || !d.replay) return d.topics.map(t => t.fresh);
-  const lastBy = {};
-  for (const e of d.replay) if (e.day <= day) lastBy[e.i] = e;
-  return d.topics.map((t, i) => {
-    const e = lastBy[i];
-    return e && e.interval ? Math.pow(2, -daysBetween(e.day, day) / (4 * e.interval)) : null;
-  });
-}
-
-// ---------- the course brain: shown in the Progress panel ----------
+// ---------- the course brain: shown beside the tutor ----------
 // Each lecture/source is a region with its own colour and shape. Brightness = how fresh a topic is in
 // memory (an estimate); a dashed ring = review due. Lines run from a prerequisite to what it unlocks.
 const SKY = { col: ['#6c6a8f', '#ffc861', '#ff8a65', '#5fe0b5', '#4cc3ff', '#c9a8ff'], due: '#ff4f7b', warm: '#ffc861', ready: '#a993ff', flow: '#8fe3ff' };
@@ -1280,199 +1038,36 @@ class Sky {
 })(performance.now());
 
 const skyFor = {};
-function skyIn(el, side) {
-  return skyFor[el.id] ??= new Sky(el, {
-    side,
-    title: side ? d => esc(d.name) : el.id === 'planSky'
-      ? d => `How ${esc(d.name)} connects<small>Hover a topic to light up what it needs and unlocks. Click to open it.</small>`
-      : d => `${esc(d.name)} course map<small>${d.links.length ? 'Earlier topics on the left; lines flow from what you need to what it unlocks.' : 'No links yet, so topics sit in course order.'}</small>`,
-    onPick: i => pickTopic(i, side),
-    onHover: i => document.querySelectorAll('#timelineBox [data-ti]').forEach(r => r.classList.toggle('hl', +r.dataset.ti === i)),
-  });
+function skyIn(el) {
+  return skyFor[el.id] ??= new Sky(el, { side: true, title: d => esc(d.name), onPick: i => pickTopic(i) });
 }
 // Today's picks for this subject, numbered as on the Plan page.
 const routeOf = d => (state.list?.plan.picks ?? []).map((p, k) => ({ p, n: k + 1 }))
   .filter(({ p }) => p.subject === d.name && !p.done)
   .map(({ p, n }) => ({ i: d.topics.findIndex(t => t.topic === p.topic), n })).filter(r => r.i >= 0);
-// Only the Reflect map follows the replay day; Plan and the side panel always show today.
-function skyState(d, side, replay) {
-  const cur = currentTopic(d), day = replay ? state.day : null;
-  return { fresh: freshAt(d, day), today: !day, sel: side ? -1 : state.sel, cur: cur ? d.topics.indexOf(cur) : -1, route: day ? [] : routeOf(d) };
+function skyState(d) {
+  const cur = currentTopic(d);
+  return { fresh: d.topics.map(t => t.fresh), today: true, sel: -1, cur: cur ? d.topics.indexOf(cur) : -1, route: routeOf(d) };
 }
-function renderMapInto(el, d, side) { skyIn(el, side).update(d, skyState(d, side, el.id === 'map')); }
-function pickTopic(i, side) {
-  const d = state.detail;
-  if (side) { setTopic(d.name, d.topics[i].topic); renderStudyBits(); return; }
-  state.sel = state.sel === i ? null : i;
-  renderMap(d); renderPlanMaps(d); renderFocus(d);
-  if (state.sel !== null) document.getElementById('focus').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-}
-
-// ---------- Plan: the next three weeks as a horizontal timeline, linked to the sky ----------
-// Each row is a scheduled topic. The wave is the memory estimate: it fades after a study day and jumps
-// back at each review. Future reviews follow the 1 → 3 → 7 → 16 → 35 ladder, assuming each one goes well.
-const LADDER = [1, 3, 7, 16, 35], HORIZON = 21, TL_ROWS = 12;
-const stepAfter = iv => LADDER.find(x => x > iv) ?? LADDER.at(-1);
-function upcoming(t, today) {
-  if (!t.next || !t.interval) return [];
-  const out = [];
-  let day = t.next < today ? today : t.next, iv = t.interval;
-  while (daysBetween(today, day) < HORIZON && out.length < 8) { iv = stepAfter(iv); out.push({ day, iv }); day = addDays(day, iv); }
-  return out;
-}
-function renderTimeline(d) {
-  const box = document.getElementById('timelineBox'), today = state.list.today, route = routeOf(d);
-  const head = `<div class="night-bar"><span class="ttl">${esc(d.name)} reviews, day by day<small>The wave is how fresh each topic is in memory: it fades, then jumps back at each review. Circles are the next reviews if each goes well.</small></span></div>`;
-  if (d.reviews.paused) { box.innerHTML = head + '<div class="empty">Reviews are paused for this subject, so nothing is scheduled.</div>'; return; }
-  const lessons = route.filter(r => !d.topics[r.i].next);
-  const rows = d.topics.map((t, i) => ({ t, i, rev: upcoming(t, today) })).filter(r => r.rev.length)
-    .sort((a, b) => a.rev[0].day.localeCompare(b.rev[0].day) || (b.t.overdue ?? 0) - (a.t.overdue ?? 0));
-  lessons.forEach(r => rows.unshift({ t: d.topics[r.i], i: r.i, rev: [], lesson: true }));
-  if (!rows.length) { box.innerHTML = head + '<div class="empty">Nothing scheduled yet. Start a topic and its reviews appear here.</div>'; return; }
-  const shown = rows.slice(0, TL_ROWS), cw = 34, lw = 300, rh = 36, top = 46;
-  const Wd = lw + HORIZON * cw + 12, Hd = top + shown.length * rh + 8, X = off => lw + (off + .5) * cw;
-  const routeNo = new Map(route.map(r => [r.i, r.n]));
-  let s = `<svg viewBox="0 0 ${Wd} ${Hd}" role="img" aria-label="Reviews for the next three weeks"><defs>
-    <linearGradient id="tlNow" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${SKY.warm}" stop-opacity=".4"/><stop offset="1" stop-color="#ff8a65" stop-opacity=".04"/></linearGradient>
-    ${SKY.col.map((c, k) => `<linearGradient id="tlw${k}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${c}" stop-opacity=".45"/><stop offset="1" stop-color="${c}" stop-opacity=".02"/></linearGradient>`).join('')}</defs>
-    <rect x="${lw}" y="${top - 8}" width="${cw}" height="${shown.length * rh + 8}" rx="8" fill="url(#tlNow)"/>`;
-  for (let k = 0; k < HORIZON; k++) {
-    const day = addDays(today, k), wd = new Date(day + 'T12:00').getDay();
-    if (k && (wd === 0 || wd === 6)) s += `<rect x="${lw + k * cw}" y="${top - 8}" width="${cw}" height="${shown.length * rh + 8}" fill="#fff" fill-opacity=".035"/>`;
-    s += `<text x="${X(k)}" y="${top - 26}" text-anchor="middle" class="faint" font-size="10">${k ? 'SMTWTFS'[wd] : 'today'}</text>
-      <text x="${X(k)}" y="${top - 13}" text-anchor="middle" class="${k ? 'muted' : 'b'}" font-size="11.5">${+day.slice(8)}</text>`;
-  }
-  shown.forEach((r, row) => {
-    const { t, i } = r, y0 = top + row * rh, mid = y0 + rh / 2, lvl = Math.max(0, Math.min(t.level, 5)), col = SKY.col[lvl];
-    const code = codeOf(t.topic), name = labelOf(t.topic, code ? 24 : 28), no = routeNo.get(i);
-    s += `<g class="row" data-ti="${i}" tabindex="0" role="button" aria-label="${esc(t.topic)}${t.overdue !== null && r.rev.length ? `, review ${esc(lateText(t))}` : ''}">
-      <rect class="hit" x="0" y="${y0}" width="${Wd}" height="${rh}" rx="6"/>
-      <line x1="0" x2="${Wd}" y1="${y0 + rh}" y2="${y0 + rh}" stroke="#29254f"/>
-      <circle cx="12" cy="${mid}" r="5" fill="${r.lesson ? 'none' : col}" ${r.lesson ? 'stroke="#8f84d8" stroke-dasharray="2 2"' : ''}/>
-      <text x="24" y="${mid}" dy=".35em" font-size="12.5">${code ? `<tspan class="b">${esc(code)} </tspan>` : ''}<tspan class="muted">${esc(name)}</tspan></text>`;
-    if (no) s += `<circle cx="${lw - 14}" cy="${mid}" r="8.5" fill="${SKY.warm}"/><text x="${lw - 14}" y="${mid}" dy=".35em" text-anchor="middle" font-size="10" class="b" style="fill:#1a0e00">${no}</text>`;
-    if (t.overdue && r.rev.length) s += `<text x="${lw - (no ? 28 : 8)}" y="${mid}" dy=".35em" text-anchor="end" font-size="10.5" class="b" style="fill:${SKY.due}">${t.overdue} d late</text>`;
-    if (r.lesson) {
-      const cx = X(0);
-      s += `<rect x="${cx - 6}" y="${mid - 6}" width="12" height="12" rx="3" transform="rotate(45 ${cx} ${mid})" fill="${SKY.warm}"/>
-        <text x="${cx + 14}" y="${mid}" dy=".35em" font-size="11" class="muted">new topic today</text>`;
-    } else {
-      // the memory wave: anchors are the last study day and each projected review
-      const anchors = [{ off: t.last ? daysBetween(today, t.last) : -1, iv: t.interval }, ...r.rev.map(v => ({ off: daysBetween(today, v.day), iv: v.iv }))];
-      const yOf = f => y0 + rh - 5 - f * (rh - 12);
-      const pts = [];
-      for (let off = -.5; off <= HORIZON - .5 + 1e-9; off += .25) {
-        let a = anchors[0];
-        for (const x of anchors) if (x.off <= off) a = x;
-        pts.push([X(off), yOf(Math.pow(2, -Math.max(off - a.off, 0) / (4 * a.iv)))]);
-      }
-      const line = pts.map(([x, y], k) => `${k ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join('');
-      s += `<path class="fill" d="${line}L${X(HORIZON - .5)},${y0 + rh - 5}L${X(-.5)},${y0 + rh - 5}Z" fill="url(#tlw${lvl})" style="animation-delay:${row * 60}ms"/>
-        <path class="wave" pathLength="1" d="${line}" fill="none" stroke="${col}" stroke-width="1.8" style="animation-delay:${row * 60}ms"/>`;
-      r.rev.forEach((v, k) => {
-        const off = daysBetween(today, v.day), cx = X(off), late = k === 0 && t.overdue !== null;
-        s += late ? `<circle class="now" cx="${cx}" cy="${mid}" r="6.5" fill="${SKY.due}"/>`
-          : `<circle cx="${cx}" cy="${mid}" r="6" fill="#110f2a" stroke="${col}" stroke-width="2.4"/>`;
-      });
-    }
-    s += '</g>';
-  });
-  s += '</svg>';
-  box.innerHTML = head + `<div class="tl">${s}</div>` + (rows.length > shown.length ? `<div class="tl-more">+ ${rows.length - shown.length} more topics with later reviews</div>` : '');
-}
-function renderPlanMaps(d) {
-  renderTimeline(d);
-  renderMapInto(document.getElementById('planSky'), d, false);
-}
-
-function renderReplay(d) {
-  const el = document.getElementById('replay');
-  if (!d.replay || !d.replay.length || state.mode !== 'map') { el.innerHTML = ''; return; }
-  const first = d.replay.reduce((m, e) => e.day < m ? e.day : m, state.list.today), span = Math.max(daysBetween(first, state.list.today), 1);
-  const idx = state.day ? daysBetween(first, state.day) : span;
-  const fr = freshAt(d, state.day), seen = fr.filter(f => f !== null).length, warm = fr.filter(f => f !== null && f >= .5).length;
-  const days = [...new Set(d.replay.map(e => e.day))];
-  el.innerHTML = `<div class="replay">
-    <button class="play" data-play aria-label="${state.playing ? 'Pause the replay' : 'Replay your semester'}">${state.playing
-      ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg>'
-      : '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>'}</button>
-    <div class="rinfo"><div class="rhead">${warm} of the ${seen} topics you've touched ${state.day ? 'were' : 'are'} still fresh</div>
-      <div class="rsub">${state.day ? esc(fmtDay(state.day, { day: 'numeric', month: 'long' })) : 'Today'} · brighter means fresher in memory (an estimate)${d.replayApprox ? ' · history from before the event log is imported, so it is approximate' : ''}</div>
-      <input type="range" min="0" max="${span}" value="${idx}" aria-label="Day" data-scrub="${esc(first)}">
-      <div class="rticks">${days.map(x => `<i style="left:${(daysBetween(first, x) / span * 100).toFixed(2)}%"></i>`).join('')}</div></div></div>`;
-}
-
-function renderMap(d) {
-  const el = document.getElementById('map');
-  document.getElementById('mapTools').innerHTML = state.mode === 'map' ? `
-    ${!d.hasLinksFile && d.topics.length ? `<button class="btn small" data-gen-links ${d.linksReady ? '' : 'disabled title="Needs semantic search: run study setup"'}>Connect topics</button>` : ''}` : '';
-  el.classList.toggle('night', state.mode === 'map');
-  document.getElementById('warnings').innerHTML = [
-    ...(!d.links.length && d.topics.length && state.mode === 'map' ? ['<div class="note-line">No links yet, so topics sit in course order. <b>Connect topics</b> links topics whose material is alike, with the local search model (no Claude). Delete wrong links in links.json.</div>'] : []),
-    ...d.warnings.map(w => `<div class="warn">⚠ ${esc(w)}</div>`)].join('');
-  renderReplay(d);
-  if (state.mode === 'list') {
-    if (!d.topics.length) { el.innerHTML = '<div class="empty">No topics yet.</div>'; return; }
-    el.innerHTML = `<table><thead><tr><th>#</th><th>Topic</th><th>Level</th><th class="hide-sm">Last studied</th><th>Next review</th></tr></thead><tbody>
-      ${d.topics.map((t, i) => `<tr class="click" data-node="${i}"><td class="muted">${i + 1}</td><td>${esc(t.topic)}</td>
-        <td><span class="lv">${[1,2,3,4,5].map(k => `<i style="${k <= t.level ? `background:var(--m${Math.max(t.level, 2)})` : ''}"></i>`).join('')}</span></td>
-        <td class="hide-sm muted">${esc(t.last ?? '—')}</td>
-        <td>${t.overdue !== null ? `<b style="color:var(--due-text)">${lateText(t)}</b>` : `<span class="muted">${esc(t.next ?? '—')}</span>`}</td></tr>`).join('')}
-      </tbody></table>`;
-    return;
-  }
-  renderMapInto(el, d, false);
-}
+function renderMapInto(el, d) { skyIn(el).update(d, skyState(d)); }
 const lateText = t => t.overdue ? `${t.overdue} d late` : 'due today';
-
-function renderFocus(d) {
-  const els = [document.getElementById('focus'), document.getElementById('planFocus')];
-  const t = d.topics[state.sel];
-  if (!t) { els.forEach(el => { el.innerHTML = ''; }); return; }
-  const ms = mistakesFor(d, t), i = state.sel;
-  const names = ids => ids.map(k => esc(d.topics[k].topic)).join(', ');
-  const html = `<div class="focus"><h4>${esc(t.topic)}</h4>
-    <div class="facts"><span>${esc(LEVEL[t.level] ?? `level ${t.level}`)}</span>
-      <span>last studied ${esc(t.last ?? 'never')}</span>
-      <span>${t.overdue !== null ? `<b style="color:var(--due-text)">review ${lateText(t)}</b>` : `next review ${esc(t.next ?? '—')}`}</span>
-      ${t.fresh !== null ? `<span>${Math.round(t.fresh * 100)}% fresh</span>` : ''}
-      ${ms.length ? `<span style="color:var(--bad)">${ms.length} open mistake${ms.length > 1 ? 's' : ''}</span>` : ''}
-      ${t.slip ? '<span style="color:var(--bad)">right in chat, wrong on your diagram</span>' : ''}</div>
-    ${t.notes ? `<div class="note">${esc(t.notes)}</div>` : ''}
-    ${needsOf(d, i).length ? `<div class="note muted">Needs: ${names(needsOf(d, i))}</div>` : ''}
-    ${unlocksOf(d, i).length ? `<div class="note muted">Unlocks: ${names(unlocksOf(d, i))}</div>` : ''}
-    <div class="actions">
-      <button class="btn small primary" data-study="${started(t) ? 'review' : 'lesson'}" data-topic-i="${i}">${started(t) ? 'Quick review' : 'Learn this topic'}</button>
-      ${started(t) ? `<button class="btn small" data-study="lesson" data-topic-i="${i}">Continue learning</button>` : ''}
-      ${d.diagrams ? `<button class="btn small" data-study="drawing" data-topic-i="${i}">Draw it</button>` : ''}
-      <button class="btn small" data-close>Close</button></div></div>`;
-  els.forEach(el => { el.innerHTML = html; });
-}
+function pickTopic(i) { const d = state.detail; setTopic(d.name, d.topics[i].topic); renderStudyBits(); }
 
 function renderDetail() {
   const d = state.detail;
-  document.getElementById('title').textContent = d.name;
-  const due = d.topics.filter(t => t.overdue !== null).length;
-  document.getElementById('facts').innerHTML = [
-    `<span class="chip">${esc(examText(d.exam))}</span>`,
-    d.reviews.paused ? '<span class="chip">reviews paused</span>' : '',
-    d.awayDays !== null ? `<span class="chip">last session ${esc(ago(d.awayDays))}</span>` : '',
-    `<span class="chip">${d.topics.filter(started).length}/${d.topics.length} topics started</span>`,
-    due ? `<span class="chip hot">${due} reviews due</span>` : ''].join('');
   document.getElementById('tutorTitle').textContent = d.name;
   document.getElementById('tutorSub').textContent = 'Your tutor · answers come from your lectures';
-  renderMistakes(d); renderNotes(d); renderMap(d); renderPlanMaps(d); renderFocus(d); renderStudyBits(); renderChat();
+  renderStudyBits(); renderChat();
 }
 
 function renderAll() {
-  renderList(); renderToday(); renderPrompts(); renderStakes(); renderRhythm();
+  renderList(); renderToday();
   if (state.detail) renderDetail();
 }
 
-async function openSubject(name, keep) {
-  if (name !== state.current || !keep) { state.sel = null; state.flipped = new Set(); state.day = null; stopPlay(); }
+async function openSubject(name) {
   state.current = name;
-  renderList(); renderRhythm();
+  renderList();
   state.detail = await api(`/api/subjects/${encodeURIComponent(name)}`);
   renderDetail();
 }
@@ -1482,42 +1077,16 @@ async function reload() {
   if (!state.current && state.list.subjects.length) {
     state.current = [...state.list.subjects].sort((a, b) => b.due - a.due)[0].name;
   }
-  renderList(); renderToday(); renderPrompts(); renderStakes(); renderRhythm();
-  if (state.current) await openSubject(state.current, true);
-  else document.getElementById('title').textContent = 'No subjects yet';
-}
-
-async function write(path, body) {
-  const r = await post(path, body).catch(e => ({ error: e.message }));
-  if (r.error) alertLine(r.error);
-  await reload();
-}
-function alertLine(msg) {
-  const el = document.getElementById('prompts');
-  el.insertAdjacentHTML('afterbegin', `<div class="warn">⚠ ${esc(msg)}</div>`);
+  renderList(); renderToday();
+  if (state.current) await openSubject(state.current);
 }
 
 async function startStudy(subject, topic, text) {
   if (subject !== state.current) await openSubject(subject);
   if (topic) setTopic(subject, topic);
-  setView('study');
+  setView();
   renderStudyBits();
   send(text);
-}
-
-// ---------- replay ----------
-function stopPlay() { if (state.playing) { clearInterval(state.playing); state.playing = null; } }
-function togglePlay() {
-  const d = state.detail; if (!d?.replay) return;
-  if (state.playing) { stopPlay(); renderReplay(d); return; }
-  const first = d.replay.reduce((m, e) => e.day < m ? e.day : m, state.list.today);
-  if (!state.day) state.day = first;
-  state.playing = setInterval(() => {
-    const next = addDays(state.day, 1);
-    if (next >= state.list.today) { state.day = null; stopPlay(); } else state.day = next;
-    renderMap(d);
-  }, 220);
-  renderMap(d);
 }
 
 // ---------- chat with the tutor (through the agent adapter on the server) ----------
@@ -1566,7 +1135,7 @@ function renderChat() {
   const welcome = `<div class="bubble tutor-msg">Press <b>Start</b> above for today's picks, choose a topic, or just ask.
     I answer from your own lectures and show where, like <span class="cite">Wykład 2 [00:20:02]</span>.</div>`;
   const ready = state.list?.agentReady !== false ? '' :
-    `<div class="bubble error">Can't find <b>${esc(state.list?.agent)}</b> on this computer. Install Claude Code and sign in, then reopen <code>study gui</code>. Progress still works from your files.</div>`;
+    `<div class="bubble error">Can't find <b>${esc(state.list?.agent)}</b> on this computer. Install Claude Code and sign in, then reopen <code>study gui</code>.</div>`;
   logEl.innerHTML = ready + (!c || !c.messages.length ? welcome : c.messages.map(m => {
     if (m.role === 'note') return `<div class="chatnote">${esc(m.text)}</div>`;
     if (m.role === 'me') return `<div class="bubble me">${esc(m.text)}${m.images?.length ? `<div class="shots">${m.images.map(im => {
@@ -1599,12 +1168,9 @@ function renderChat() {
     ? 'Add a note for the tutor (optional), e.g. "lecture 5, the exam focuses on the diagrams". Enter adds the files.'
     : 'Ask your tutor… (Enter to send, Shift+Enter for a new line)';
   sendBtn.classList.toggle('stop', running);
-  document.querySelectorAll('[data-pick], [data-study], [data-gen-links], #quick button').forEach(b => {
+  document.querySelectorAll('[data-pick], #quick button').forEach(b => {
     if (!b.classList.contains('done')) b.disabled = running;
   });
-  const prog = document.getElementById('progressBtn');
-  prog.querySelector('.live')?.remove();
-  if (running) prog.insertAdjacentHTML('beforeend', '<span class="live" title="The tutor is working"></span>');
   document.querySelectorAll('[data-draw]').forEach(b => { b.disabled ||= !currentTopic(); });
 }
 
@@ -1765,60 +1331,11 @@ document.getElementById('mapToggle').addEventListener('click', () => {
 document.getElementById('subjects').addEventListener('click', e => {
   const b = e.target.closest('.subj'); if (b) openSubject(b.dataset.name);
 });
-document.getElementById('mapMode').addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b) return;
-  state.mode = b.dataset.mode; stopPlay();
-  document.querySelectorAll('#mapMode button').forEach(x => x.classList.toggle('on', x === b));
-  renderMap(state.detail);
-});
-document.addEventListener('click', e => {
-  const b = e.target.closest('[data-view]'); if (b) setView(b.dataset.view);
-});
-document.querySelector('.work').addEventListener('input', e => {
-  const s = e.target.closest('[data-scrub]'); if (!s) return;
-  stopPlay();
-  const span = +s.max, v = +s.value;
-  state.day = v >= span ? null : addDays(s.dataset.scrub, v);
-  renderMapInto(document.getElementById('map'), state.detail, false);
-  const keep = document.activeElement === s;
-  renderReplay(state.detail);
-  if (keep) document.querySelector('#replay [data-scrub]')?.focus();
-});
 document.querySelector('.work').addEventListener('click', async e => {
   const t = e.target, d = state.detail;
   const pick = t.closest('[data-pick]');
   if (pick) { const p = state.list.plan.picks[+pick.dataset.pick]; if (p && !p.done) startStudy(p.subject, p.topic, p.prompt); return; }
-  const row = t.closest('.rrow'); if (row) { openSubject(row.dataset.name); return; }
-  const save = t.closest('[data-exam-save]');
-  if (save) { const s = save.dataset.examSave, v = document.querySelector(`[data-exam-date="${CSS.escape(s)}"]`).value;
-    if (!v) { alertLine(`Pick a date for ${s} first, or choose Unknown.`); return; }
-    write('/api/exam', { subject: s, value: v }); return; }
-  const sk = t.closest('[data-stake]');
-  if (sk) { const r = state.list.stakes[+sk.dataset.stake]; if (r) startStudy(r.subject, null, stakePrompt(r)); return; }
-  const ss = t.closest('[data-stake-save]');
-  if (ss) { const r = state.list.stakes[+ss.dataset.stakeSave], v = document.querySelector(`[data-stake-date="${ss.dataset.stakeSave}"]`).value;
-    if (!v) { alertLine(`Pick a date for ${r.item} first.`); return; }
-    write('/api/deadline', { subject: r.subject, item: r.item, date: v }); return; }
-  const fd = t.closest('[data-fill-deadlines]');
-  if (fd) { const n = fd.dataset.fillDeadlines;
-    startStudy(n, null, `Fill in ${n}/deadlines.md: every graded item (homework, tests, exams, labs) with its date and points, `
-      + 'from CLAUDE.md and my course materials. Ask me about anything you cannot find.'); return; }
-  const ex = t.closest('[data-exam]'); if (ex) { write('/api/exam', { subject: ex.dataset.exam, value: ex.dataset.value }); return; }
-  const rv = t.closest('[data-reviews]'); if (rv) { write('/api/reviews', { subject: rv.dataset.reviews, action: rv.dataset.action }); return; }
-  const dm = t.closest('[data-dismiss]'); if (dm) { write('/api/dismiss', { key: dm.dataset.dismiss }); return; }
-  if (t.closest('[data-close]')) { state.sel = null; renderMap(d); renderPlanMaps(d); renderFocus(d); return; }
   if (t.closest('[data-map-close]')) { state.mapOpen = false; store.set('study-map-open', '0'); renderStudyBits(); return; }
-  if (t.closest('[data-play]')) { togglePlay(); return; }
-  const gl = t.closest('[data-gen-links]');
-  if (gl) {
-    gl.disabled = true; gl.textContent = 'Connecting…';
-    const r = await post('/api/links', { subject: d.name }).catch(e => ({ error: e.message }));
-    if (r.error) alertLine(r.error);
-    await reload();
-    return;
-  }
-  const st = t.closest('[data-study]');
-  if (st) { const topic = d.topics[+st.dataset.topicI].topic; startStudy(d.name, topic, prompts[st.dataset.study](d.name, topic)); return; }
   const dr = t.closest('[data-draw]');
   if (dr) {
     const cur = currentTopic(); if (!cur) return;
@@ -1827,24 +1344,7 @@ document.querySelector('.work').addEventListener('click', async e => {
   }
   if (t.closest('[data-pick-topic]')) { const sel = document.getElementById('topicSel'); sel.focus(); try { sel.showPicker?.(); } catch {} return; }
   const step = t.closest('[data-topic]'); if (step) { setTopic(d.name, step.dataset.topic); renderStudyBits(); return; }
-  const flip = t.closest('[data-flip]');
-  if (flip) { const i = +flip.dataset.flip; state.flipped.has(i) ? state.flipped.delete(i) : state.flipped.add(i); renderMistakes(d); return; }
-  const node = t.closest('[data-node]');
-  if (node) { pickTopic(+node.dataset.node, false); return; }
-  // a timeline row: open that topic and fly the map to it
-  const tr = t.closest('[data-ti]');
-  if (tr) { const k = +tr.dataset.ti; if (state.sel !== k) pickTopic(k, false); skyFor.map?.flyTo(k); }
 });
-// Timeline rows and the course brain light each other up.
-{
-  const box = document.getElementById('timelineBox');
-  const hl = i => { skyFor.map?.setHover(i, 'outside'); box.querySelectorAll('[data-ti]').forEach(r => r.classList.toggle('hl', +r.dataset.ti === i)); };
-  box.addEventListener('pointerover', e => { const r = e.target.closest('[data-ti]'); if (r) hl(+r.dataset.ti); });
-  box.addEventListener('pointerleave', () => hl(null));
-  box.addEventListener('focusin', e => { const r = e.target.closest('[data-ti]'); if (r) hl(+r.dataset.ti); });
-  box.addEventListener('focusout', () => hl(null));
-  box.addEventListener('keydown', e => { const r = e.target.closest('[data-ti]'); if (r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); r.dispatchEvent(new MouseEvent('click', { bubbles: true })); } });
-}
 document.getElementById('quick').addEventListener('click', e => {
   const b = e.target.closest('[data-cmd]'); if (!b) return;
   send(b.dataset.cmd === 'status' ? '/status' : `/${b.dataset.cmd} ${state.current ?? ''}`.trim());
@@ -1868,7 +1368,7 @@ document.getElementById('quick').addEventListener('click', e => {
   div.addEventListener('keydown', e => {
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); setW(tutor.getBoundingClientRect().width + (e.key === 'ArrowRight' ? 24 : -24)); }
   });
-  window.addEventListener('resize', () => { if (state.view === 'study') layoutStudy(); });
+  window.addEventListener('resize', layoutStudy);
 })();
 
 document.getElementById('theme').addEventListener('click', () => {
@@ -1879,9 +1379,8 @@ document.getElementById('theme').addEventListener('click', () => {
 });
 { const t = store.get('study-theme'); if (t) document.documentElement.dataset.theme = t; }
 // The tutor edits the files from the terminal too: re-read them when the page gets focus.
-window.addEventListener('focus', () => { if (!state.playing) reload(); });
-setView('study');
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && state.view === 'progress') setView('study'); });
+window.addEventListener('focus', reload);
+setView();
 reload();
 </script>
 </body>
