@@ -40,10 +40,12 @@
 | **Sources** | Teaches from your materials | Every explanation cites your own files, like `(Lecture3.pdf p.12)` or `(Lecture5.mp4 [00:14:30])`. No answers from thin air. |
 | **Memory** | Remembers what you forgot | Spaced repetition per topic (1 → 3 → 7 → 16 → 35 days) and a log of every mistake, re-tested until it's fixed. |
 | **Method** | Tutors, doesn't lecture | One idea at a time (≤ 150 words), then a 2–5 minute task. Hints before answers, honest grading. |
+| **Trust** | Checks its own questions | Every quiz and mock-exam question is re-answered from its cited page before you see it; wrong, ambiguous or give-away questions are dropped. Grades the content, not length or confidence, and doesn't give in when you just insist. |
 | **Exams** | Mock exams in your format | Quizzes and full mock exams that match your course's real exam, with a weak-spot report and revision plan. |
 | **Recordings** | Transcribes lectures locally | Video and audio become timestamped text with whisper.cpp, on your machine. Paste a lecture link and it downloads it. |
 | **Dashboard** | A study notebook in your browser | `study gui`: chat with the tutor, today's 10-minute plan, deadlines with points at stake, and a Progress view with your course brain, mistakes and review rhythm. |
-| **Search** | Finds things by meaning | Optional offline semantic search: a question in Polish finds the English slide. Scanned PDFs are read with OCR. |
+| **Search** | Finds things by meaning and exact words | Optional offline hybrid search (embeddings + BM25): a question in Polish finds the English slide, and an exact term or formula name still comes first. Scanned PDFs are read with OCR. |
+| **Daily brief** | Tells you where you stand | Opening Claude Code shows your reviews due, weakest topic and next deadline, in one short block. |
 | **Deadlines** | Knows what's at stake | List your tests, homework and labs with dates and points. A test within 14 days puts that course in focus: today's plan, reviews and mock questions all go to it, and the dashboard shows the points at stake. |
 | **Diagrams** | Draws and grades UML / ER | For courses that need diagrams: you draw in draw.io (app or browser), and the tutor reads the saved file and grades it, e.g. a wrong arrowhead or swapped multiplicities. |
 
@@ -87,7 +89,7 @@ cd ~/Study && claude                                                     # then 
 
 1. Drop files into `<Subject>/materials/` (slides, PDFs, videos, notes).
 2. Type **`/ingest <Subject>`**. It converts everything and builds a topic map.
-3. Type **`/today`** every day. That's it.
+3. Type **`/today`** every day. That's it. Each time you open Claude Code in `~/Study`, a short brief shows what's due, your weakest topic and the next deadline.
 
 > **Try it first with no files of your own:** `/learn Example-Subject osmosis` uses the included demo course.
 
@@ -182,7 +184,7 @@ curl -L -o ~/Study/.tools/models/ggml-large-v3-turbo-q5_0.bin \
 <details>
 <summary><b>Optional semantic search: which mode fits your machine</b></summary>
 
-Plain search only finds the exact words you type. Semantic search compares *meaning*: "how do I simplify a logic function" finds the Karnaugh-map slides. It uses [EmbeddingGemma 2](https://huggingface.co/google/embeddinggemma-2) (Google, Apache 2.0), text-only, run by [llama.cpp](https://github.com/ggml-org/llama.cpp) on your own machine. No Python packages and no GPU needed. Without it everything still works; the tutor just uses exact-word search.
+Plain search only finds the exact words you type. Semantic search compares *meaning*: "how do I simplify a logic function" finds the Karnaugh-map slides. It uses [EmbeddingGemma 2](https://huggingface.co/google/embeddinggemma-2) (Google, Apache 2.0), text-only, run by [llama.cpp](https://github.com/ggml-org/llama.cpp) on your own machine. No Python packages and no GPU needed. Each search also ranks passages by your exact words (BM25) and merges the two lists, so a name, code or term like `{xor}` still comes first; those passages are marked `· exact words`. Without it everything still works; the tutor just uses exact-word search.
 
 | | Minimum |
 |---|---|
@@ -226,6 +228,7 @@ Measured on an M2 Pro with a real 24-file course (432 passages). Each search sta
                                            # tutor runs on Sonnet to save your limit; STUDY_TUTOR_MODEL=opus (or empty = your default) to change
 ./.tools/study update                      # newest tools and skills (never touches your subjects)
 ./.tools/study plan                        # today's picks, the same list as the dashboard and /today
+./.tools/study brief                       # focus, due reviews, weakest topic, next deadline (shown when Claude Code starts)
 ./.tools/study list                        # your subjects
 ./.tools/study log "Biology" --topic "Osmosis" --kind recall --verdict correct --level 3 --interval 7
 ```
@@ -241,6 +244,7 @@ Optional: `alias study=~/Study/.tools/study`.
 | Writes the questions for you | ✅ | ✅ | add-ons / shared decks | ✅ |
 | Spaced repetition | ✗ | ✗ | ✅ per card (FSRS) | ✅ per topic |
 | Remembers *why* you got it wrong | ✗ | ✗ | ✗ | ✅ |
+| Checks generated questions against your source | ✗ | ✗ | – | ✅ |
 | Decides what to study today | ✗ | ✗ | due cards | ✅ |
 | Mock exams in your real exam format | ✗ | ✗ | ✗ | ✅ |
 | Lecture recordings | partly | ✅ | ✗ | ✅ transcribed locally |
@@ -294,6 +298,12 @@ Yes, through WSL (Windows Subsystem for Linux). Native Windows is not supported.
 <summary><b>Can I use it for several courses at once?</b></summary>
 
 Yes. Each course is its own folder with its own exam date, topic map, progress and mistakes. `/review` and `/status` cover all of them.
+</details>
+
+<details>
+<summary><b>Can I trust the questions and the grading?</b></summary>
+
+AI-written quiz questions are often wrong or give the answer away, and AI tutors tend to agree when you push back. Claude Study Agent guards against both. Before you see a quiz or mock exam, it answers each question again using only the cited page of your lecture, and drops questions where the answer doesn't match, more than one option fits, or the wording gives it away. Open exam questions get a marking rubric before you answer. When you dispute a grade, it re-checks the source and changes the grade only if the source supports you. Every question and explanation cites the page, slide or timestamp, so you can check it yourself.
 </details>
 
 <details>

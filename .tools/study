@@ -579,6 +579,35 @@ def run_plan(a):
         print(f"~{5 * len(todo)} min left" if todo else "All picks done today.")
 
 
+def run_brief(a):
+    """Focus, due reviews, weakest topic and next deadline, read-only. With --hook: the JSON a Claude Code
+    SessionStart hook prints, shown to the student and given to the tutor. Silent inside `study gui`
+    chats (STUDY_GUI is set there), which show the same things on the page."""
+    from datetime import date
+    if a.hook and os.environ.get("STUDY_GUI"):
+        return
+    root, today = study_root(a), date.today().isoformat()
+    try:
+        states = [planner.subject_state(root, n, today) for n in studydata.subject_names(root)]
+        lines = planner.brief(states)
+    except Exception as e:  # a hook must never block the session
+        if a.hook:
+            return
+        raise
+    if not a.hook:
+        print("\n".join(lines) if lines else "Nothing due and no deadlines.")
+        return
+    if not lines:
+        return
+    text = "\n".join(lines)
+    print(json.dumps({
+        "systemMessage": f"📚 Study brief {today}\n{text}\nType /today to start.",
+        "hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext":
+            f"Study brief computed at session start ({today}), from progress.md, mistakes.md and "
+            f"deadlines.md:\n{text}\nThe student already saw this; don't repeat it unprompted."},
+    }, ensure_ascii=False))
+
+
 def run_log(a):
     from datetime import date
     sd = subject_dir(a.subject) if not getattr(a, "root", None) else study_root(a) / a.subject
@@ -642,6 +671,9 @@ def build_parser():
     s.add_argument("subject", nargs="?", help="only this subject's picks")
     s.add_argument("--minutes", type=int, help="minutes / 5 picks (1 to 3)")
     s.add_argument("--json", action="store_true", help="print JSON (for /today)")
+    s.add_argument("--root", help=argparse.SUPPRESS)
+    s = command("brief", run_brief, "focus, due reviews, weakest topic and next deadline (read-only)")
+    s.add_argument("--hook", action="store_true", help="print JSON for a Claude Code SessionStart hook")
     s.add_argument("--root", help=argparse.SUPPRESS)
     s = command("log", run_log, "record one graded activity in <Subject>/events.jsonl")
     s.add_argument("subject")

@@ -100,8 +100,10 @@ class ClaudeAdapter:
             cmd += ["--model", TUTOR_MODEL]
         if session_id:
             cmd += ["--resume", session_id]
+        # STUDY_GUI: the session-start brief stays quiet here, the page already shows it
         return Run(subprocess.Popen(cmd, cwd=self.root, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                    stderr=subprocess.STDOUT, text=True, encoding="utf-8", bufsize=1))
+                                    stderr=subprocess.STDOUT, text=True, encoding="utf-8", bufsize=1,
+                                    env=dict(os.environ, STUDY_GUI="1")))
 
 
 def context_tokens(log):

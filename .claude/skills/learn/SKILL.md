@@ -9,8 +9,8 @@ argument-hint: "<subject> <topic>"
 1. Resolve subject and topic. Read the subject's `CLAUDE.md`, `progress.md`, `mistakes.md`.
    If it has a **Diagrams** entry, diagram tasks follow the Diagrams rules in `~/Study/CLAUDE.md`.
 2. Find the topic in my materials. Run `~/Study/.tools/study search <Subject> "<topic in plain words>" -k 6`
-   (meaning-based, works across languages; cite the `(file loc)` it prints). Then Grep `converted/` for
-   exact terms, formulas and names the search missed. Read the matching pages/slides/transcript sections.
+   (meaning plus exact words, works across languages; cite the `(file loc)` it prints). Grep `converted/` only
+   for symbols, formulas or names the search missed. Read the matching pages/slides/transcript sections.
    Open the original in `materials/` if diagrams or formulas matter. If the best scores are low (< ~0.6), the
    topic is probably not in my materials: say so before using general knowledge.
 3. **Diagnose (1 question):** ask one quick question to see what I already know. Skip what I know.

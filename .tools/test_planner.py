@@ -400,5 +400,40 @@ class Focus(Tmp):
                          ["Small soon", "Unscored", "Big later", "No date", "Missed"])
 
 
+class Brief(Focus):
+    def test_no_subjects_says_nothing(self):
+        self.assertEqual(planner.brief(self.states()), [])
+
+    def test_solid_subject_with_nothing_due_says_nothing(self):
+        make_subject(self.root, "NAI", [("Search", 4, "2026-11-01", "2026-11-20", 16)])
+        self.assertEqual(planner.brief(self.states()), [])
+
+    def test_due_reviews_weakest_topic_and_next_deadline(self):
+        make_subject(self.root, "SYC", [("Gray code", 3, "2026-11-01", "2026-11-04", 3),
+                                        ("K-maps", 1, "2026-11-01", "2026-11-02", 1),
+                                        ("Adders", 1, "2026-11-01", "2026-11-20", 7),
+                                        ("Flip-flops", 0, "", "", "")], mistakes=["Adders"])
+        self.deadlines("SYC", ("Lab 3", "lab", "2026-12-01", "5", "", "", ""),
+                       ("Homework 2", "homework", "2026-11-30", "", "", "", ""))
+        self.assertEqual(planner.brief(self.states()), [
+            "SYC: 2 reviews due · weakest: Adders (level 1, 1 open mistake)",  # beats K-maps: open mistake
+            "Next deadline: SYC · Homework 2 on 2026-11-30 (in 23 days)",
+        ])
+
+    def test_focus_quiets_other_subjects_and_lists_paused(self):
+        make_subject(self.root, "BSI", [("B0", 2, "2026-10-01", "2026-10-02", 1)])
+        make_subject(self.root, "PRI", [(f"P{i}", 3, "2026-09-01", "2026-09-02", 3) for i in range(3)])
+        make_subject(self.root, "JAP", [("Kana", 1, "2026-09-01", "2026-09-02", 1)],
+                     extra="- **Reviews:** paused since 2026-11-01\n")
+        self.deadlines("BSI", ("Kolokwium 1", "test", "2026-11-14", "40", "", "", ""))
+        self.assertEqual(planner.brief(self.states()), [
+            "Focus: BSI · Kolokwium 1 in 7 days (2026-11-14)",
+            "BSI: 1 review due · weakest: B0 (level 2)",
+            "Other subjects: 3 reviews due, waiting until the focus is over",  # PRI only, not paused JAP
+            "Next deadline: BSI · Kolokwium 1 on 2026-11-14 (in 7 days, 40 pts)",
+            "Paused: JAP",
+        ])
+
+
 if __name__ == "__main__":
     unittest.main()
