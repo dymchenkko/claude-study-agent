@@ -9,10 +9,17 @@ argument-hint: "<subject> [topic|weak|all] [n] [html]"
 1. Resolve subject and scope: a topic, `weak` (Level ≤ 2 + unfixed mistakes), or `all` (weighted by exam weight).
    Read `CLAUDE.md` for the exam's question style and mirror it.
 2. Build questions **only from my materials**: find sources with `~/Study/.tools/study search <Subject> "<topic>" -k 6`
-   and Grep `converted/` for exact terms, then read the sources. Mix:
+   (meaning plus exact words; Grep `converted/` only for symbols and formulas), then read the sources. Mix:
    ~70 % MCQ (4 options, one correct, distractors from real misconceptions and `mistakes.md`, no "all of the above"),
    ~30 % short practice problems / short answer. Each question stores its source citation.
-3. **Chat mode (default):** show questions in blocks of 5; I answer compactly like `1b 2d 3a …` or text.
+   **Self-check before showing anything:** for each question, re-read only its cited passage and answer the
+   question again from it, without looking at your key. Rewrite or drop any question where that answer
+   differs from the key, more than one option could be right, or the passage doesn't actually contain the
+   answer. Also drop questions whose wording gives the answer away (the longest or most hedged option is
+   the key, the stem repeats the key's words). Shuffle the key's position. Don't mention the check unless a
+   question was dropped and the quiz is shorter than asked.
+3. **Chat mode (default):** show questions in blocks of 5; I answer compactly as `<number><letter>` pairs, or in
+   text. Never show a sample reply with real letters (it can leak or bias the key); write it as `1? 2? 3? …`.
    Then grade all, show score, and for each miss: correct answer, why my option is tempting but wrong, source.
 4. **HTML mode (`html`):** write `exams/quizzes/<date>-<topic>.html` — a single self-contained file (no external
    resources) with the questions, instant feedback per question, explanations + sources, a score, and a

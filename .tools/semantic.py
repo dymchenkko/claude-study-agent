@@ -323,13 +323,60 @@ def cmd_search(conv, idx, k, query):
 
     with Engine("search") as eng:
         q = eng.embed([QUERY_PROMPT + query[:1500]])[0]
-    scored = sorted(((sum(a * b for a, b in zip(ch["vec"], q)), name, ch) for name, ch in rows),
-                    key=lambda r: -r[0])
-    for score, name, ch in scored[:k]:
+    for score, words, name, ch in hybrid(rows, q, query)[:k]:
         snippet = " ".join(ch["text"].split())[:280]
         loc = f" {ch['loc']}" if ch["loc"] else ""
-        print(f"{score:.3f}  ({name}{loc})")
+        print(f"{score:.3f}  ({name}{loc}){'  · exact words' if words else ''}")
         print(f"       {snippet}")
+
+
+# ---- hybrid ranking: meaning (embeddings) + exact words (BM25), fused by rank ----
+
+WORD = re.compile(r"\w+")
+BM25_K1, BM25_B, RRF_K = 1.2, 0.75, 60
+WORDS_TOP = 10  # a passage in the top 10 by exact words is marked "exact words"
+
+
+def words(text):
+    return WORD.findall(text.lower())
+
+
+def bm25(docs, query):
+    """BM25 score per doc (lists of words) for the query's words; 0 when no query word occurs."""
+    terms = set(words(query))
+    if not docs or not terms:
+        return [0.0] * len(docs)
+    n, avg = len(docs), (sum(len(d) for d in docs) / len(docs)) or 1.0
+    df = {t: sum(1 for d in docs if t in set(d)) for t in terms}
+    out = []
+    for d in docs:
+        tf, s = {}, 0.0
+        for w in d:
+            if w in terms:
+                tf[w] = tf.get(w, 0) + 1
+        for t, f in tf.items():
+            idf = math.log(1 + (n - df[t] + 0.5) / (df[t] + 0.5))
+            s += idf * f * (BM25_K1 + 1) / (f + BM25_K1 * (1 - BM25_B + BM25_B * len(d) / avg))
+        out.append(s)
+    return out
+
+
+def hybrid(rows, qvec, query):
+    """[(cosine, in exact-word top, name, chunk)], best first. Reciprocal rank fusion of the meaning
+    ranking and the BM25 ranking, so a passage with the exact term (a name, a formula symbol, a code)
+    rises even when its embedding is only close. The printed score stays the cosine, so "below ~0.6 =
+    thin in the materials" still holds."""
+    cos = [sum(a * b for a, b in zip(ch["vec"], qvec)) for _, ch in rows]
+    kw = bm25([words(f"{name} {ch['text']}") for name, ch in rows], query)
+    fused = [0.0] * len(rows)
+    for rank, i in enumerate(sorted(range(len(rows)), key=lambda i: -cos[i])):
+        fused[i] += 1 / (RRF_K + rank)
+    by_words = [i for i in sorted(range(len(rows)), key=lambda i: -kw[i]) if kw[i] > 0]
+    for rank, i in enumerate(by_words):
+        fused[i] += 1 / (RRF_K + rank)
+    top_words = set(by_words[:WORDS_TOP])
+    order = sorted(range(len(rows)), key=lambda i: (-fused[i], -cos[i]))
+    return [(cos[i], i in top_words, rows[i][0], rows[i][1]) for i in order]
 
 
 def main(argv):

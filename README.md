@@ -87,7 +87,7 @@ cd ~/Study && claude                                                     # then 
 
 1. Drop files into `<Subject>/materials/` (slides, PDFs, videos, notes).
 2. Type **`/ingest <Subject>`**. It converts everything and builds a topic map.
-3. Type **`/today`** every day. That's it.
+3. Type **`/today`** every day. That's it. Each time you open Claude Code in `~/Study`, a short brief shows what's due, your weakest topic and the next deadline.
 
 > **Try it first with no files of your own:** `/learn Example-Subject osmosis` uses the included demo course.
 
@@ -182,7 +182,7 @@ curl -L -o ~/Study/.tools/models/ggml-large-v3-turbo-q5_0.bin \
 <details>
 <summary><b>Optional semantic search: which mode fits your machine</b></summary>
 
-Plain search only finds the exact words you type. Semantic search compares *meaning*: "how do I simplify a logic function" finds the Karnaugh-map slides. It uses [EmbeddingGemma 2](https://huggingface.co/google/embeddinggemma-2) (Google, Apache 2.0), text-only, run by [llama.cpp](https://github.com/ggml-org/llama.cpp) on your own machine. No Python packages and no GPU needed. Without it everything still works; the tutor just uses exact-word search.
+Plain search only finds the exact words you type. Semantic search compares *meaning*: "how do I simplify a logic function" finds the Karnaugh-map slides. It uses [EmbeddingGemma 2](https://huggingface.co/google/embeddinggemma-2) (Google, Apache 2.0), text-only, run by [llama.cpp](https://github.com/ggml-org/llama.cpp) on your own machine. No Python packages and no GPU needed. Each search also ranks passages by your exact words (BM25) and merges the two lists, so a name, code or term like `{xor}` still comes first; those passages are marked `· exact words`. Without it everything still works; the tutor just uses exact-word search.
 
 | | Minimum |
 |---|---|
@@ -226,6 +226,7 @@ Measured on an M2 Pro with a real 24-file course (432 passages). Each search sta
                                            # tutor runs on Sonnet to save your limit; STUDY_TUTOR_MODEL=opus (or empty = your default) to change
 ./.tools/study update                      # newest tools and skills (never touches your subjects)
 ./.tools/study plan                        # today's picks, the same list as the dashboard and /today
+./.tools/study brief                       # focus, due reviews, weakest topic, next deadline (shown when Claude Code starts)
 ./.tools/study list                        # your subjects
 ./.tools/study log "Biology" --topic "Osmosis" --kind recall --verdict correct --level 3 --interval 7
 ```

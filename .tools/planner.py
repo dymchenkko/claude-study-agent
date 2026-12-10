@@ -105,6 +105,45 @@ def stakes(states):
     return [r for _, _, r in sorted(rows, key=lambda r: (r[0], r[1], r[2]["item"]))]
 
 
+def weakest(topics):
+    """The started topic most in need of work (lowest level, then most open mistakes, then most
+    overdue), or None when every started topic is solid (level >= 3, no open mistakes)."""
+    shaky = [t for t in topics if t["started"] and (t["level"] <= 2 or t["open"])]
+    return min(shaky, key=lambda t: (t["level"], -t["open"], -(t["overdue"] or -1)), default=None)
+
+
+def brief(states):
+    """A few plain lines for the start of a session (`study brief`): focus, due reviews and the weakest
+    topic per subject, and the next dated deadline. [] when there is nothing to say."""
+    lines, near, quiet = [], focus(states), 0
+    for name, f in near.items():
+        lines.append(f"Focus: {name} · {f['item']} in {f['days']} day{'s' if f['days'] != 1 else ''} ({f['date']})")
+    for s in states:
+        if s["reviews"]["paused"] or not s["topics"]:
+            continue
+        due = sum(1 for t in s["topics"] if t["overdue"] is not None)
+        if near and s["name"] not in near:
+            quiet += due  # focus mode: the other subjects wait, as in the plan
+            continue
+        parts = [f"{due} review{'s' if due != 1 else ''} due"]
+        if (w := weakest(s["topics"])):
+            extra = f", {w['open']} open mistake{'s' if w['open'] != 1 else ''}" if w["open"] else ""
+            parts.append(f"weakest: {w['topic']} (level {w['level']}{extra})")
+        lines.append(f"{s['name']}: " + " · ".join(parts))
+    if quiet:
+        lines.append(f"Other subjects: {quiet} review{'s' if quiet != 1 else ''} due, waiting until the focus is over")
+    upcoming = [d for d in stakes(states) if d["days"] is not None and d["days"] >= 0]
+    if upcoming:
+        d = min(upcoming, key=lambda d: d["days"])
+        pts = f", {d['points']:g} pts" if d["points"] is not None else ""
+        lines.append(f"Next deadline: {d['subject']} · {d['item']} on {d['date']} "
+                     f"(in {d['days']} day{'s' if d['days'] != 1 else ''}{pts})")
+    paused = [s["name"] for s in states if s["reviews"]["paused"]]
+    if paused and lines:
+        lines.append("Paused: " + ", ".join(paused))
+    return lines
+
+
 def score(t, urg):
     """(score, the largest term's name)."""
     terms = {"mistakes": min(2 * t["open"], 6), "slip": 3 if t["slip"] else 0,
