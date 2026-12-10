@@ -404,6 +404,10 @@ class Brief(Focus):
     def test_no_subjects_says_nothing(self):
         self.assertEqual(planner.brief(self.states()), [])
 
+    def test_solid_subject_with_nothing_due_says_nothing(self):
+        make_subject(self.root, "NAI", [("Search", 4, "2026-11-01", "2026-11-20", 16)])
+        self.assertEqual(planner.brief(self.states()), [])
+
     def test_due_reviews_weakest_topic_and_next_deadline(self):
         make_subject(self.root, "SYC", [("Gray code", 3, "2026-11-01", "2026-11-04", 3),
                                         ("K-maps", 1, "2026-11-01", "2026-11-02", 1),

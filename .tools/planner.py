@@ -125,8 +125,11 @@ def brief(states):
         if near and s["name"] not in near:
             quiet += due  # focus mode: the other subjects wait, as in the plan
             continue
+        w = weakest(s["topics"])
+        if not due and not w:
+            continue  # nothing to say about this subject
         parts = [f"{due} review{'s' if due != 1 else ''} due"]
-        if (w := weakest(s["topics"])):
+        if w:
             extra = f", {w['open']} open mistake{'s' if w['open'] != 1 else ''}" if w["open"] else ""
             parts.append(f"weakest: {w['topic']} (level {w['level']}{extra})")
         lines.append(f"{s['name']}: " + " · ".join(parts))
