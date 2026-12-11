@@ -24,7 +24,8 @@ Today's plan is shared with the Plan tab of `study gui`, so both always show the
 ## Pick flow (one pick at a time, in order, across subjects)
 
 For each pick:
-1. Read that pick's subject files: `CLAUDE.md`, `progress.md`, `mistakes.md`, the latest file in `sessions/`.
+1. Read that pick's subject files: `CLAUDE.md`, `progress.md`, the latest file in `sessions/`, and run
+   `~/Study/.tools/study patterns <Subject> --brief` (open habits and mistakes; don't read `mistakes.md` whole).
    If it has a **Diagrams** entry, diagram tasks follow the Diagrams rules in `~/Study/CLAUDE.md`.
 2. Do the pick (~5 min), following the teaching rules:
    - `review`: up to 3 short recall questions on that topic only, unfixed mistakes first (as in /review).
@@ -41,7 +42,8 @@ improved, what's due tomorrow, and a one-line suggestion for next time.
 
 ## Classic flow (one subject, no picks)
 
-1. Read the subject's `CLAUDE.md`, `progress.md`, `mistakes.md` and the latest file in `sessions/`.
+1. Read the subject's `CLAUDE.md`, `progress.md` and the latest file in `sessions/`, and run
+   `~/Study/.tools/study patterns <Subject> --brief`.
    If its reviews are paused, skip the warm-up.
 2. Plan in 3 lines max, e.g. `Warm-up: 3 reviews · Main: <topic> · Finish: 1 exam-style question`.
 3. **Warm-up (≈3 min):** up to 3 due items (Next review ≤ today), unfixed mistakes first. One question at a time.

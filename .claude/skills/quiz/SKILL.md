@@ -10,7 +10,7 @@ argument-hint: "<subject> [topic|weak|all] [n] [html]"
    Read `CLAUDE.md` for the exam's question style and mirror it.
 2. Build questions **only from my materials**: find sources with `~/Study/.tools/study search <Subject> "<topic>" -k 6`
    (meaning plus exact words; Grep `converted/` only for symbols and formulas), then read the sources. Mix:
-   ~70 % MCQ (4 options, one correct, distractors from real misconceptions and `mistakes.md`, no "all of the above"),
+   ~70 % MCQ (4 options, one correct, distractors from real misconceptions, `study patterns <Subject> --brief` and its habits' rows, no "all of the above"),
    ~30 % short practice problems / short answer. Each question stores its source citation.
    **Self-check before showing anything:** for each question, re-read only its cited passage and answer the
    question again from it, without looking at your key. Rewrite or drop any question where that answer

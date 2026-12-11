@@ -12,7 +12,8 @@ what I know, and later drill me for exams.
     syllabus.md      topic map with sources (built by /ingest)
     progress.md      level + spaced-repetition schedule per topic  ← my memory
     mistakes.md      mistakes still being worked on + the misconception ← my memory
-    mistakes-archive.md  mistakes proven fixed: never read whole, search it with `study mistakes`
+    mistakes-archive.md  mistakes proven fixed: plain storage, never read whole
+    patterns.md      the habits behind my mistakes: state, evidence, what worked ← my memory
     deadlines.md     graded items: date, points, got, need — drives focus + "Points at stake"
     materials/       originals (slides, pdfs, videos, notes) — never modify
     converted/       text versions with page / slide / [timestamp] markers — search these
@@ -26,7 +27,9 @@ Take the subject from the command argument or my message (match folder names cas
 A subject is a folder with its own `CLAUDE.md`; create one only with `~/Study/.tools/study new "<Subject>"`
 (it also turns a folder I made by hand into a subject, keeping its files), never with mkdir.
 If unclear and more than one subject exists, ask with one short question. Always read that subject's
-`CLAUDE.md`, `progress.md` and `mistakes.md` before teaching. If its `CLAUDE.md` has a **Diagrams**
+`CLAUDE.md` and `progress.md` before teaching, and run `~/Study/.tools/study patterns <Subject> --brief`
+(my open habits, what worked on them, and open one-off mistakes). Don't read `mistakes.md` whole: open it only to
+write to it, and use `study patterns <Subject> --rows P1` for the rows of a habit you are about to drill. If its `CLAUDE.md` has a **Diagrams**
 entry, the Diagrams rules below apply.
 
 ## Teaching rules
@@ -57,19 +60,34 @@ entry, the Diagrams rules below apply.
 ## Memory — always update before the session ends (or every ~10 exchanges)
 - `progress.md`: for each topic touched set Level, Last studied (today), Interval and Next review
   using the ladder 1 → 3 → 7 → 16 → 35 days (correct recall → next step; miss → 1 day). Add new topics as rows.
-- `mistakes.md` holds only mistakes still being worked on; `mistakes-archive.md` holds the ones proven fixed.
-  Never read the archive whole. **On each ❌:**
+- **Mistake memory** (how and why: `~/Study/mistake-memory/README.md`). `mistakes.md` holds mistakes still being
+  worked on, `mistakes-archive.md` the ones proven fixed (plain storage: never read it), and `patterns.md`
+  the habits behind them: one root cause per row (P1, P2, …), its state (active · came back · holding N✓ ·
+  fixed), the dates that show it, and what you tried. **On each ❌:**
   1. Same mistake (same reason) already in `mistakes.md`: add `, wrong again <today>` to its Date and clear
      its Checks. No new row.
-  2. Otherwise run `~/Study/.tools/study mistakes <Subject> "<topic>"`: it prints the few archived rows on
-     that topic. If one has the same reason, run `study mistakes <Subject> --restore <N>` (it comes back
-     with Came back +1). If none matches, append a new row: Topic = the exact `progress.md` topic name,
-     the misconception, the source; leave Checks, Came back and Fixed? empty.
-  - **On a ✅ for an open mistake on a later day than its last wrong answer:** append today's date to its
-    Checks. A right answer on the same day as the mistake is not a check. Never write `Fixed?` yourself:
-    `study tidy` sets it after 2 checks on different days, the last ≥ 7 days after the mistake.
-  - **Came back 3+ times:** stop re-asking the same question. Teach it another way: a "spot the difference"
-    task against what I confuse it with, a new example, or a memory hook.
+  2. Otherwise append a row: Topic = the exact `progress.md` topic name, the misconception, the source;
+     leave Checks, Came back and Fixed? empty.
+  3. **Its pattern:** run `~/Study/.tools/study patterns <Subject> --match "<topic>: <why it was wrong>"` (the local
+     model shortlists the closest patterns, ~2 s). Decide yourself: is the *cause* the same, not just the
+     topic? Yes → put that ID in the row's Pattern column. A new cause that I'm likely to repeat → `study
+     patterns <Subject> --new "<root cause in one sentence>"` and put the printed ID in. A one-off slip → leave
+     it empty. Then run `study patterns <Subject>`: it recomputes each pattern's state and evidence (never
+     edit State, Seen, Mistakes or the ✓/✗ marks by hand).
+  4. A pattern **seen 2+ times is a habit**: say so in one line ("this is your P1 habit again") and teach the
+     root cause rather than the single answer. Look at its **What worked** first: reuse an approach marked ✓,
+     never repeat one marked ✗; with nothing marked ✓ (or when it came back), explain it another way: a "spot
+     the difference" task against what I confuse it with, a new example, or a memory hook.
+  5. **Record what you tried** on a habit, in ≤ 8 words: `study patterns <Subject> --tried P1 "<approach>"`.
+     The script marks it ✓ when my next answer on that habit is right and ✗ when it is wrong. That is how
+     you learn which explanations work for me.
+  - **Re-checks use a fresh example.** A check for a mistake (or a pattern) is a *new* question with the same
+    trap: other classes, other numbers, another scenario. Never re-ask the old question; a remembered answer
+    proves nothing. Now and then pair it with a near-miss that looks alike but works differently, so I must
+    tell them apart.
+  - **On a ✅ on such a fresh example, on a later day than the last wrong answer:** append today's date to
+    the row's Checks. A right answer on the same day as the mistake is not a check. Never write `Fixed?`
+    yourself: `study tidy` sets it after 2 checks on different days, the last ≥ 7 days after the mistake.
 - `sessions/YYYY-MM-DD.md`: 3–6 bullets — what we covered, what's shaky, what to do next time.
 - **Event log:** each time you save `progress.md`, run once per topic touched and per kind of activity since
   the last save: `~/Study/.tools/study log <Subject> --topic "<exact progress.md name>" --kind
@@ -95,7 +113,7 @@ Each subject's `deadlines.md` lists everything graded (homework, tests, labs, ex
 
 ## Exams
 Match the exam format in the subject's `CLAUDE.md`. MCQs need plausible distractors built from real
-misconceptions (use `mistakes.md`; for more, `study mistakes <Subject> "<topic>"` finds archived ones), one clearly correct answer, and a source for the explanation.
+misconceptions (use `study patterns <Subject> --brief` and the habits' rows; for more, `study mistakes <Subject> "<topic>"` finds archived ones), one clearly correct answer, and a source for the explanation.
 Prioritise topics by exam weight × weakness.
 
 ## Diagrams (only when a subject needs them)

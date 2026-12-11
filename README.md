@@ -38,7 +38,7 @@
 | Area | Feature | What it does |
 |---|---|---|
 | **Sources** | Teaches from your materials | Every explanation cites your own files, like `(Lecture3.pdf p.12)` or `(Lecture5.mp4 [00:14:30])`. No answers from thin air. |
-| **Memory** | Remembers what you forgot | Spaced repetition per topic (1 → 3 → 7 → 16 → 35 days) and a log of every mistake, re-tested until it's fixed. |
+| **Memory** | Remembers what you forgot | Spaced repetition per topic (1 → 3 → 7 → 16 → 35 days) and a log of every mistake, linked to the habit behind it and re-tested with fresh examples until it's fixed. It also remembers which of its explanations worked for you. [How the mistake memory works](mistake-memory/README.md). |
 | **Method** | Tutors, doesn't lecture | One idea at a time (≤ 150 words), then a 2–5 minute task. Hints before answers, honest grading. |
 | **Trust** | Checks its own questions | Every quiz and mock-exam question is re-answered from its cited page before you see it; wrong, ambiguous or give-away questions are dropped. Grades the content, not length or confidence, and doesn't give in when you just insist. |
 | **Exams** | Mock exams in your format | Quizzes and full mock exams that match your course's real exam, with a weak-spot report and revision plan. |
@@ -137,6 +137,7 @@ Everything the tutor knows about you is plain Markdown that you can read and edi
   .tools/ocr.swift        ← OCR for scanned PDFs (macOS, Apple Vision)
   .tools/gui.py, gui/     ← `study gui`, the dashboard
   .tools/planner.py       ← today's picks and focus mode
+  mistake-memory/         ← mistakes, habits, fixed/archive rules (see its README)
   _template/              ← blank subject skeleton
   <Subject>/
     CLAUDE.md             ← course facts: exam date, format, lecturer emphasis
@@ -144,7 +145,8 @@ Everything the tutor knows about you is plain Markdown that you can read and edi
     syllabus.md           ← topic map with sources
     progress.md           ← level and next review date per topic
     mistakes.md           ← mistakes still being worked on, and the misconception behind each
-    mistakes-archive.md   ← mistakes proven fixed; searched by topic, never read whole
+    mistakes-archive.md   ← mistakes proven fixed; kept, never read whole
+    patterns.md           ← the habits behind your mistakes, with the dates that show them
     events.jsonl          ← one line per graded activity: the timeline and "what moved"
     links.json            ← which topic builds on which (course brain, plan order)
     materials/            ← your originals (never modified)
@@ -232,6 +234,7 @@ Measured on an M2 Pro with a real 24-file course (432 passages). Each search sta
 ./.tools/study brief                       # focus, due reviews, weakest topic, next deadline (shown when Claude Code starts)
 ./.tools/study tidy all                    # move proven-fixed mistakes to mistakes-archive.md (dry run; add --apply)
 ./.tools/study mistakes "Biology" osmosis  # archived mistakes on a topic (--restore N brings one back)
+./.tools/study patterns "Biology"          # the habits behind your mistakes (--match, --new, --suggest)
 ./.tools/study list                        # your subjects
 ./.tools/study log "Biology" --topic "Osmosis" --kind recall --verdict correct --level 3 --interval 7
 ```
@@ -247,6 +250,7 @@ Optional: `alias study=~/Study/.tools/study`.
 | Writes the questions for you | ✅ | ✅ | add-ons / shared decks | ✅ |
 | Spaced repetition | ✗ | ✗ | ✅ per card (FSRS) | ✅ per topic |
 | Remembers *why* you got it wrong | ✗ | ✗ | ✗ | ✅ |
+| Spots the habit behind repeated mistakes | ✗ | ✗ | ✗ | ✅ |
 | Checks generated questions against your source | ✗ | ✗ | – | ✅ |
 | Decides what to study today | ✗ | ✗ | due cards | ✅ |
 | Mock exams in your real exam format | ✗ | ✗ | ✗ | ✅ |
@@ -314,7 +318,7 @@ AI-written quiz questions are often wrong or give the answer away, and AI tutors
 
 Each topic has a level and a review interval on the ladder 1 → 3 → 7 → 16 → 35 days. A correct recall moves it one step up; a miss sends it back to 1 day. `/today` and `/review` start with whatever is due.
 
-Mistakes have their own rule, because a corrected mistake often comes back a week later. A mistake counts as fixed only after 2 correct answers on different later days, the last one at least a week after the mistake. Two weeks after that, `study tidy` moves it to `mistakes-archive.md`, so the file the tutor reads every session holds only what you still need to work on. When you make a mistake, the tutor searches the archive by topic. If the same mistake is there, its row comes back marked "came back" instead of a new row. A mistake that comes back 3 times gets taught a different way.
+Mistakes have their own rules, because a corrected mistake often comes back a week later. Each mistake is linked to the habit behind it (`patterns.md`, e.g. "reads multiplicity from the wrong end, seen 3×"), so the tutor teaches the root cause rather than one answer. Re-checks use a fresh example with the same trap, never the old question. A mistake counts as fixed only after 2 correct answers on different later days, the last one at least a week after the mistake. Two weeks after that, `study tidy` moves it to `mistakes-archive.md`, so the file the tutor reads every session holds only what you still need to work on. The full design is in [mistake-memory/README.md](mistake-memory/README.md).
 </details>
 
 ## 🗺️ Roadmap

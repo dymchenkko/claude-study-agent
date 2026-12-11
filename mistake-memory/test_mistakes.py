@@ -1,4 +1,4 @@
-"""Tests for mistakes.md vs mistakes-archive.md (`study tidy`, `study mistakes`). Run: python3 .tools/test_mistakes.py"""
+"""Tests for mistakes.md vs mistakes-archive.md (`study tidy`, `study mistakes`). Run: python3 mistake-memory/test_mistakes.py"""
 
 import tempfile
 import unittest
