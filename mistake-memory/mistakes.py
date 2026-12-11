@@ -1,30 +1,31 @@
-"""Active mistakes vs the archive: `study tidy`, `study mistakes`.
+"""Active mistakes vs the archive: `study tidy`, `study mistakes`. See README.md in this folder.
 
 mistakes.md holds only mistakes still being worked on; it is read at the start of every session.
-mistakes-archive.md holds mistakes proven fixed; it is never read whole, only searched by topic when a
-new mistake happens, so a mistake that comes back is recognised.
+mistakes-archive.md holds mistakes proven fixed: plain storage, never read whole (patterns.md counts
+its rows, quizzes may search it).
 
 Columns (both files):
-  | Date | Topic | Question (short) | My answer | Why it was wrong | Source | Checks | Came back | Fixed? |
-  Checks     dates of correct answers on later days, e.g. "2026-12-12, 2026-12-20" (the tutor appends)
-  Came back  how many times the mistake returned after being fixed or archived
+  | Date | Topic | Pattern | Question (short) | My answer | Why it was wrong | Source | Checks | Came back | Fixed? |
+  Date       the wrong answer, plus later ones: "2026-11-02, wrong again 2026-11-20"
+  Pattern    the habit behind it, an ID from patterns.md (P3), or empty for a one-off slip
+  Checks     dates of correct answers on later days, each on a fresh example (the tutor appends)
+  Came back  how many times it returned after being archived (`--restore`)
   Fixed?     written by `study tidy`: "✅ <date>" once the rule below holds, else empty
 
-Rules (from the research in reports/Forgetting fixed mistakes safely.md):
-  fixed     >= 2 checks on different days after the mistake, the last >= 7 days after it.
-            A correct answer on the day of the mistake is not a check.
+Rules (research: research.md in this folder):
+  fixed     >= 2 checks on different days after the last wrong answer, the last >= 7 days after it.
   archive   fixed, and the last check >= 14 days ago (>= 35 days when it ever came back).
-  relapse   a new wrong answer on an archived mistake brings its row back (`--restore`):
-            Came back + 1, Checks cleared. Came back >= 3 = a leech: re-teach it another way.
 Nothing is ever deleted: rows only move between the two files, and --apply keeps a .bak of each.
 """
 
 import re
+import sys
 from pathlib import Path
 
-import studydata as sd
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / ".tools"))
+import studydata as sd  # noqa: E402
 
-COLUMNS = ["Date", "Topic", "Question (short)", "My answer", "Why it was wrong", "Source",
+COLUMNS = ["Date", "Topic", "Pattern", "Question (short)", "My answer", "Why it was wrong", "Source",
            "Checks", "Came back", "Fixed?"]
 FIXED_CHECKS, FIXED_MIN_DAYS, QUIET_DAYS, QUIET_DAYS_RELAPSED, LEECH = 2, 7, 14, 35, 3
 ARCHIVE = "mistakes-archive.md"
@@ -150,11 +151,13 @@ def tidy(folder, today, apply=False, legacy=None):
     if head is None:
         return {"subject": folder.name, "error": "no mistakes table"}
     old = is_old(head)
+    missing = any(c.lower().split(" (")[0].rstrip("?") not in [h.lower() for h in head] and
+                  not any(h.lower().startswith(c.lower().split(" (")[0].rstrip("?")) for h in head) for c in COLUMNS)
     if old and legacy not in ("archive", "recheck"):
         return {"subject": folder.name, "error": "old format: run with --legacy archive or --legacy recheck"}
     if old:
         rows = [migrate(r, legacy) for r in rows]
-    keep, move, changed = [], [], old
+    keep, move, changed = [], [], old or missing
     for r in rows:
         legacy_fixed = r.pop("_legacy_fixed", False)
         before, r = r["Fixed?"], with_fixed(r)

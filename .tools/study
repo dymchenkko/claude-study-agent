@@ -37,11 +37,13 @@ if sys.version_info < (3, 10) and not os.environ.get("STUDY_PYTHON_CHECKED"):
             os.execv(_newer, [_newer, __file__, *sys.argv[1:]])
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "mistake-memory"))
 import semantic  # noqa: E402  (standard library only)
 import diagram   # noqa: E402  (standard library only)
 import gui       # noqa: E402  (standard library only)
 import links     # noqa: E402  (standard library only)
 import mistakes  # noqa: E402  (standard library only)
+import patterns  # noqa: E402  (standard library only)
 import planner   # noqa: E402  (standard library only)
 import studydata  # noqa: E402  (standard library only)
 
@@ -586,6 +588,8 @@ def run_tidy(a):
             print(f"   → {m}")
         for t in r["leeches"]:
             print(f"   ⚠ came back 3+ times, teach it another way: {t}")
+        if a.apply and (folder / patterns.FILE).exists():
+            patterns.refresh(folder)
     if not a.apply and not a.quiet:
         print("Dry run: nothing changed. Add --apply to do it (a .bak copy of each file is kept).")
 
@@ -609,6 +613,69 @@ def run_mistakes(a):
         print("No archived mistake on this topic. Add it as a new row.")
     for n, r in hits[:a.k]:
         print(f"#{n}  {r['Date']} · {r['Topic']}\n     asked: {r['Question (short)'][:140]}\n     why wrong: {r['Why it was wrong'][:200]}")
+
+
+def run_patterns(a):
+    """patterns.md: recount the evidence, shortlist patterns for a new mistake, add one, or suggest groups."""
+    folder = subject_folders(a)[0]
+    if a.brief:
+        lines = patterns.brief(folder)
+        print("\n".join(lines) if lines else "No open mistakes.")
+        return
+    if a.rows:
+        found = patterns.rows_of(folder, a.rows.upper())
+        if not found:
+            sys.exit(f"No mistakes with pattern {a.rows.upper()}.")
+        for r, where in found:
+            extra = " (archived)" if where == "archive" else f" · checks {r['Checks'] or '–'}"
+            print(f"{r['Date']} · {r['Topic']}{extra}\n   asked: {r['Question (short)']}\n   answered: {r['My answer']}"
+                  f"\n   why wrong: {r['Why it was wrong']}\n   source: {r['Source']}")
+        return
+    if a.tried:
+        from datetime import date
+        pid, what = a.tried[0].upper(), a.tried[1]
+        try:
+            patterns.tried(folder, pid, what, date.today().isoformat())
+        except KeyError:
+            sys.exit(f"No pattern {pid} in {patterns.FILE}.")
+        print(f"{pid}: noted. It gets ✓ when the next answer on this habit is right, ✗ when it is wrong.")
+        return
+    if a.new:
+        print(f"{patterns.add(folder, a.new)} added. Put it in the mistake's Pattern column, then run study patterns {folder.name}.")
+        return
+    if a.match:
+        found, how = patterns.candidates(folder, a.match, a.k, patterns.embedder())
+        if not found:
+            print("No patterns yet. If this mistake is a habit, add one: study patterns", folder.name, '--new "<root cause>"')
+            return
+        print(f"Closest patterns (by {how}; you decide: one of these, a new one, or none):")
+        for score, p in found:
+            print(f"  {p['ID']}  {score:.2f}  {p['Pattern']}  · {p['State'] or 'new'}, seen {p['Seen'] or 0}×")
+        if how == "meaning" and len(found) > 1 and found[0][0] - found[1][0] < 0.01:
+            print("  (scores are close: read all of them; it may also be a new pattern or a one-off slip)")
+        return
+    if a.suggest:
+        embed = patterns.embedder()
+        if not embed:
+            sys.exit("Needs semantic search (study setup). Without it, group the mistakes by reading them.")
+        groups = patterns.suggest(folder, embed)
+        if not groups:
+            print("No close groups among mistakes without a pattern.")
+        for n, g in enumerate(groups, 1):
+            print(f"Group {n} ({len(g)} mistakes):")
+            for r, where in g:
+                print(f"   {r['Date']} · {r['Topic']} · {r['Why it was wrong'][:150]}{' (archived)' if where == 'archive' else ''}")
+        return
+    rows, unknown = patterns.refresh(folder)
+    if not (folder / patterns.FILE).exists():
+        print(f"No {patterns.FILE} yet. Add the first pattern with --new.")
+        return
+    for p in rows:
+        print(f"{p['ID']}  {p['State']:<11} seen {p['Seen']}×  {p['Pattern']}")
+        if p["What worked"].strip():
+            print(f"     tried: {p['What worked']}")
+    for pid in unknown:
+        print(f"⚠ {pid} is used in a mistake row but missing from {patterns.FILE}")
 
 
 def run_plan(a):
@@ -742,6 +809,16 @@ def build_parser():
     s.add_argument("words", nargs="*", help="the topic, in a few words")
     s.add_argument("-k", type=int, default=5, help="how many (default 5)")
     s.add_argument("--restore", type=int, metavar="N", help="bring archived mistake #N back into mistakes.md")
+    s.add_argument("--root", help=argparse.SUPPRESS)
+    s = command("patterns", run_patterns, "the habits behind mistakes (patterns.md): brief, recount, match, add, tried, suggest")
+    s.add_argument("subject")
+    s.add_argument("--match", metavar="REASON", help="shortlist the patterns closest to this mistake (\"<topic>: <why it was wrong>\")")
+    s.add_argument("--new", metavar="ROOT_CAUSE", help="add a pattern; prints its ID")
+    s.add_argument("--brief", action="store_true", help="open habits and open one-off mistakes: read this first")
+    s.add_argument("--rows", metavar="ID", help="the mistake rows of one habit, e.g. P1")
+    s.add_argument("--tried", nargs=2, metavar=("ID", "WHAT"), help="note a teaching attempt on a habit")
+    s.add_argument("--suggest", action="store_true", help="groups of mistakes without a pattern that look alike")
+    s.add_argument("-k", type=int, default=3, help="how many candidates for --match (default 3)")
     s.add_argument("--root", help=argparse.SUPPRESS)
     s = command("log", run_log, "record one graded activity in <Subject>/events.jsonl")
     s.add_argument("subject")
