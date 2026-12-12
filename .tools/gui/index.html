@@ -1115,7 +1115,9 @@ function md(src) {
       out.push(`<pre><code>${code.join('\n')}</code></pre>`); continue; }
     if (/^\s*\|/.test(l)) { const rows = []; for (; i < lines.length && /^\s*\|/.test(lines[i]); i++) rows.push(lines[i]); i--;
       const cells = r => r.trim().replace(/^\||\|$/g, '').split('|').map(c => inline(c.trim()));
-      const body = rows.filter(r => !/^\s*\|[\s:|-]+\|\s*$/.test(r));
+      // only the line under the header is the separator: a header like "| | reading |" (empty corner cell),
+      // or its first "| |" while a reply streams in, is still a header
+      const body = rows.filter((r, n) => n !== 1 || !/^\s*\|[\s:|-]*-[\s:|-]*\|?\s*$/.test(r));
       out.push(`<table><thead><tr>${cells(body[0]).map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>${
         body.slice(1).map(r => `<tr>${cells(r).map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`); continue; }
     if (/^\s*([-*]|\d+\.)\s+/.test(l)) { const ordered = /^\s*\d+\./.test(l), items = [];
@@ -1207,7 +1209,8 @@ async function send(text, shown) {
         else if (ev.type === 'tool') reply.tools.push(ev.label);
         else if (ev.type === 'error') reply.error = ev.message;
         else if (ev.type === 'done') { if (ev.sessionId) c.sessionId = ev.sessionId; if (ev.stopped) reply.stopped = true; }
-        if (name === state.current) renderChat();
+        // a drawing slip must not stop the stream: the rest of the reply still arrives and is shown at the end
+        if (name === state.current) try { renderChat(); } catch (err) { console.error(err); }
       }
     }
   } catch (err) {
