@@ -105,7 +105,24 @@ If the tutor re-asks the question you got wrong, you may just remember its answe
 
 A mistake counts as fixed only when `study tidy` sees **2 checks on different later days, the last ≥ 7 days after the last wrong answer**. A right answer on the day of the mistake doesn't count. Errors corrected right after feedback often come back a week later, usually as the *same* wrong answer ([Butler, Fazio & Marsh 2011](https://pubmed.ncbi.nlm.nih.gov/21989771/)). Spreading the checks over separate days is what makes a fix last: 68% later retention against 26% for the same 3 recalls done in one session ([Rawson & Dunlosky 2022](https://journals.sagepub.com/doi/full/10.1177/09637214221100484)).
 
-### 8. Archive: forgetting without losing
+### 8. Confident mistakes: corrected first (the hypercorrection effect)
+
+A wrong answer you were **sure** about is a wrong belief: you have a way of thinking about it, it's just the wrong one. Research finds these are the errors most likely to be corrected after feedback, because the surprise draws attention to the correction ([Butterfield & Metcalfe 2001](https://doi.org/10.1037/0278-7393.27.6.1491); review: [Metcalfe 2017](https://doi.org/10.1146/annurev-psych-010416-044022)). A wrong answer you were **unsure** about is usually a gap: one missing piece. So the tutor treats them differently:
+
+| Your answer | What it means | What the tutor does |
+|---|---|---|
+| Wrong, sounds sure | A wrong belief | Corrects it at once with a side-by-side contrast: what you thought, what's right, and why. |
+| Wrong, sounds unsure | A gap | Teaches the missing piece, marks the mistake `· guessed`, and asks one more fresh question later. |
+| Right, sounds unsure | Luck | Doesn't count it as a check. |
+| Right, sounds sure | Known | Counts it normally. |
+
+The tutor **never asks "how sure are you?"**: that would slow every answer down. An answer counts as sure unless it shows doubt, and doubt is caught three ways:
+
+1. **Your words:** "I think", "maybe", "chyba", "nie wiem", two answers at once, or a trailing `?` (type `0..1?` to flag a guess).
+2. **The dashboard:** a **Send as guess** button (or Alt+Enter) next to Send, and a quiet note when a short answer took long to type or was rewritten twice.
+3. **One tap where it matters:** a lucky guess does harm only when it counts as proof that a habit is fixed. So when a right answer adds a check, the dashboard shows **Knew it · Guessed** under the reply. "Guessed" removes that check.
+
+### 9. Archive: forgetting without losing
 
 A fixed mistake that stays quiet for 14 days (35 if it ever came back) moves to `mistakes-archive.md`. The archive is plain storage. The tutor never reads it in full, so it costs nothing per session, but its rows still count for patterns, and `/quiz` and `/exam` can search it for real misconceptions to use as distractors. It works like a database log with a small hot view on top: the log keeps everything, and only what's still live is read every time.
 
@@ -153,6 +170,7 @@ study mistakes PRI multiplicity                     # search the archive (quizze
 | A fresh example for each check | Re-asking the old question | A remembered answer proves nothing. |
 | Archive, never delete | Deleting fixed rows | Lapse history predicts relapse, and old misconceptions make the best distractors. |
 | Fixed after spaced checks | Fixed after one ✅ | Corrections fade within a week; spaced retrieval is what lasts. |
+| Read confidence from the answer | Asking "how sure?" every time | Confident errors are corrected best at once (hypercorrection), and a question on every answer would slow studying down. |
 
 The research behind the archive rules, with sources (spaced repetition, error-correction studies, agent memory, log compaction), is in [`research.md`](research.md).
 

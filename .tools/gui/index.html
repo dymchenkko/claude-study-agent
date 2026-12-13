@@ -198,6 +198,12 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; margin:
 .box textarea { flex: 1; border: 0; outline: 0; resize: none; background: none; color: var(--ink); font: inherit; font-size: 15px; min-height: 44px; max-height: 160px; padding: 4px 6px; }
 .box .btn.primary { padding: 7px 14px; }
 .box .btn:disabled { opacity: .45; cursor: not-allowed; }
+.box .btn.guess { padding: 7px 12px; color: var(--muted); font-weight: 500; }
+.box .btn.guess:hover:not(:disabled) { color: var(--ink); border-color: var(--line-strong); }
+.bubble.me .guessed { display: block; margin-top: 4px; font-size: 12px; opacity: .75; }
+.kg { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 13.5px; color: var(--muted); margin-top: -2px; }
+.kg button { border: 1px solid var(--line); background: var(--raised); color: var(--ink); border-radius: 999px; padding: 3px 12px; font-weight: 600; font-size: 13px; }
+.kg button:hover { border-color: var(--accent); }
 .attach { border: 0; background: none; color: var(--muted); font-size: 18px; line-height: 1; padding: 8px; border-radius: 8px; white-space: nowrap; display: grid; place-items: center; }
 .attach .ico, .theme .ico { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .theme .ico { width: 16px; height: 16px; }
@@ -499,6 +505,7 @@ h1, h2, h3 { font-weight: 600; letter-spacing: -.012em; }
         <button class="attach" id="attach" title="Attach lecture files, screenshots or iPhone photos (or drop / paste them here), add a note if you like, then Send" aria-label="Add lecture files or screenshots"></button>
         <input type="file" id="fileInput" multiple hidden accept=".pdf,.pptx,.docx,.xlsx,.md,.txt,.mp4,.mov,.mkv,.webm,.m4a,.mp3,.wav,.png,.jpg,.jpeg,.gif,.webp,.heic,.heif">
         <textarea id="input" placeholder="Ask your tutor… (Enter to send, Shift+Enter for a new line)" rows="2"></textarea>
+        <button class="btn guess" id="guess" title="Send it marked as a guess, so a lucky right answer doesn't count as proof (Alt+Enter)">Send as guess</button>
         <button class="btn primary" id="send">Send</button>
       </div></div>
     </div>
@@ -1091,6 +1098,7 @@ async function startStudy(subject, topic, text) {
 
 // ---------- chat with the tutor (through the agent adapter on the server) ----------
 const input = document.getElementById('input'), sendBtn = document.getElementById('send'), logEl = document.getElementById('log');
+const guessBtn = document.getElementById('guess');
 const chats = {};  // subject -> { sessionId, messages: [{role, text, tools, error, stopped, blocked, fresh}], running, runId, carry }
 const chatFor = name => chats[name] ??= (() => {
   let saved = null; try { saved = JSON.parse(localStorage.getItem(`study-chat-${name}`)); } catch {}
@@ -1131,6 +1139,30 @@ function md(src) {
   return out.join('');
 }
 
+// How sure the student was (the hypercorrection rule in CLAUDE.md). The tutor ends a reply that counted a right
+// answer as a check with a line [[knew-or-guessed P3]]; the page hides that line and shows two buttons instead.
+const KG = /^[ \t]*\[\[knew-or-guessed(?:\s+(P\d+))?\]\][ \t]*$/m;
+function checkMark(text) {
+  const m = KG.exec(text);
+  // while a reply streams in, hide a half-written marker too
+  const clean = text.replace(KG, '').replace(/\n?\[\[[^\]\n]*\]?$/, '').trimEnd();
+  return { text: clean, mark: m ? { pid: m[1] ?? '' } : null };
+}
+// Hesitation the page can see: how long the answer was typed and how often it was rewritten. Only a short answer
+// that took long or was rewritten twice counts; it is passed on as a hint, never as a verdict.
+const typing = { start: 0, rewrites: 0, lastDelete: false };
+function resetTyping() { typing.start = 0; typing.rewrites = 0; typing.lastDelete = false; }
+function answerNote(text, guess) {
+  const secs = typing.start ? Math.round((Date.now() - typing.start) / 1000) : 0;
+  const parts = [];
+  if (guess) parts.push('marked as a guess');
+  if (text.length <= 120 && (secs >= 45 || typing.rewrites >= 2)) {
+    if (secs >= 45) parts.push(`typed for ${secs} s`);
+    if (typing.rewrites >= 2) parts.push(`rewrote it ${typing.rewrites} times`);
+  }
+  return parts.length ? `\n\n(How I answered: ${parts.join(', ')}.)` : '';
+}
+
 function renderChat() {
   const name = state.current, c = name ? chatFor(name) : null;
   const atBottom = logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight < 60;
@@ -1140,12 +1172,17 @@ function renderChat() {
     `<div class="bubble error">Can't find <b>${esc(state.list?.agent)}</b> on this computer. Install Claude Code and sign in, then reopen <code>study gui</code>.</div>`;
   logEl.innerHTML = ready + (!c || !c.messages.length ? welcome : c.messages.map(m => {
     if (m.role === 'note') return `<div class="chatnote">${esc(m.text)}</div>`;
-    if (m.role === 'me') return `<div class="bubble me">${esc(m.text)}${m.images?.length ? `<div class="shots">${m.images.map(im => {
+    if (m.role === 'me') return `<div class="bubble me">${esc(m.text)}${m.guess ? '<span class="guessed">sent as a guess</span>' : ''}${m.images?.length ? `<div class="shots">${m.images.map(im => {
       const u = `/api/screen?t=${encodeURIComponent(token)}&subject=${encodeURIComponent(im.s)}&name=${encodeURIComponent(im.n)}`;
       return `<a href="${u}" target="_blank" rel="noopener"><img src="${u}" alt="Screenshot ${esc(im.n)}" loading="lazy"></a>`; }).join('')}</div>` : ''}</div>`;
-    const busy = c.running && m === c.messages[c.messages.length - 1];
+    const last = m === c.messages[c.messages.length - 1], busy = c.running && last;
+    const { text: shownText, mark } = checkMark(m.text || '');
+    const kg = mark && !busy && (last || m.kg) ? (m.kg
+      ? `<div class="kg">${m.kg === 'guess' ? 'Noted: you guessed, so it won\'t count as proof yet.' : 'Noted: you knew it.'}</div>`
+      : `<div class="kg">Counted as a check${mark.pid ? ` on ${esc(mark.pid)}` : ''}. Did you know it or guess?
+         <button data-kg="knew">Knew it</button><button data-kg="guess" data-pid="${esc(mark.pid)}">Guessed</button></div>`) : '';
     return (m.fresh ? '<div class="chatnote">The old chat had grown too long, so the tutor started a fresh one and got your last few messages.</div>' : '') +
-      (m.text ? `<div class="bubble tutor-msg">${md(m.text)}</div>` : '') +
+      (shownText ? `<div class="bubble tutor-msg">${md(shownText)}</div>` : '') + kg +
       (m.blocked ? `<div class="bubble notice">Part of this reply was blocked by Claude's safety filter. It sometimes reacts to
         hacking and pentest topics, even for homework. Pasting your terminal output and asking why a step works usually gets through.
         ${busy ? '' : '<button class="newchat" data-fresh>Start a fresh session</button> keeps this screen and passes on your last messages.'}</div>` : '') +
@@ -1156,6 +1193,7 @@ function renderChat() {
   if (atBottom || c?.running) logEl.scrollTop = logEl.scrollHeight;
   const running = !!c?.running;
   sendBtn.textContent = running ? 'Stop' : 'Send';
+  guessBtn.hidden = running; guessBtn.disabled = !name || !!c?.uploading || !!c?.pending?.length;
   const attachBtn = document.getElementById('attach');
   attachBtn.disabled = running || !!c?.uploading || !name;
   attachBtn.classList.toggle('busy', !!c?.uploading);
@@ -1184,7 +1222,7 @@ async function send(text, shown) {
   const reply = { role: 'tutor', text: '', tools: [] };
   // last few messages, so a new session (after a blocked reply, or when the old one grew too long) can pick up
   const recent = c.carry ?? c.messages.filter(m => m.role !== 'note' && m.text).slice(-4).map(m => ({ role: m.role, text: m.text }));
-  c.messages.push(shown ? { role: 'me', text: shown.text, images: shown.images } : { role: 'me', text }, reply);
+  c.messages.push(shown ? { role: 'me', text: shown.text, images: shown.images, guess: shown.guess } : { role: 'me', text }, reply);
   c.running = true; renderChat();
   const gen = c.gen = (c.gen ?? 0) + 1, abort = c.abort = new AbortController();
   const live = () => c.gen === gen;  // false once New chat has reset this conversation
@@ -1242,11 +1280,14 @@ function stage(files) {
   for (const f of files) if (!c.pending.some(p => p.name === f.name && p.size === f.size)) c.pending.push(f);
   renderChat(); input.focus();
 }
-function submit() {
+function submit(guess = false) {
   const name = state.current; if (!name) return;
   const c = chatFor(name);
   if (c.running || c.uploading) return;
-  if (c.pending?.length) addFiles(name, input.value); else send(input.value);
+  const text = input.value.trim();
+  if (c.pending?.length) addFiles(name, input.value);
+  else if (text) send(text + answerNote(text, guess), { text, guess });
+  resetTyping();
 }
 async function addFiles(name, note) {
   const c = chatFor(name), files = c.pending; c.pending = [];
@@ -1288,7 +1329,15 @@ async function stop() {
 // ---------- events ----------
 sendBtn.addEventListener('click', () => (chatFor(state.current).running ? stop() : submit()));
 input.addEventListener('keydown', e => {
-  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); submit(); }
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); submit(e.altKey); }
+});
+guessBtn.addEventListener('click', () => submit(true));
+input.addEventListener('input', e => {
+  if (!input.value) { resetTyping(); return; }
+  if (!typing.start) typing.start = Date.now();
+  const del = e.inputType?.startsWith('delete');
+  if (del && !typing.lastDelete) typing.rewrites++;  // one burst of deleting = one rewrite
+  typing.lastDelete = del;
 });
 const fileInput = document.getElementById('fileInput');
 input.addEventListener('paste', e => {
@@ -1325,7 +1374,17 @@ function resetChat(name, keepScreen) {
   saveChat(name); renderChat();
 }
 document.getElementById('newChat').addEventListener('click', () => { if (state.current) resetChat(state.current, false); });
-logEl.addEventListener('click', e => { if (e.target.closest('[data-fresh]') && state.current) resetChat(state.current, true); });
+logEl.addEventListener('click', e => {
+  if (e.target.closest('[data-fresh]') && state.current) { resetChat(state.current, true); return; }
+  const kg = e.target.closest('[data-kg]'), name = state.current;
+  if (!kg || !name) return;
+  const c = chatFor(name), m = c.messages[c.messages.length - 1];
+  if (!m || c.running) return;
+  m.kg = kg.dataset.kg; saveChat(name); renderChat();
+  // "Knew it" is the default the tutor already saved; only a guess needs the tutor to undo the check
+  if (m.kg === 'guess') send(`I guessed that last one${kg.dataset.pid ? ` (the ${kg.dataset.pid} check)` : ''}, so don't count it as a check.`,
+    { text: 'I guessed that one.' });
+});
 document.getElementById('topicSel').addEventListener('change', e => { setTopic(state.current, e.target.value); renderStudyBits(); });
 document.getElementById('mapToggle').addEventListener('click', () => {
   state.mapOpen = !state.mapOpen; store.set('study-map-open', state.mapOpen ? '1' : '0'); renderStudyBits();

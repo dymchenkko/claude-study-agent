@@ -88,6 +88,18 @@ entry, the Diagrams rules below apply.
   - **On a ✅ on such a fresh example, on a later day than the last wrong answer:** append today's date to
     the row's Checks. A right answer on the same day as the mistake is not a check. Never write `Fixed?`
     yourself: `study tidy` sets it after 2 checks on different days, the last ≥ 7 days after the mistake.
+  - **How sure I was** (the hypercorrection effect: confident mistakes are corrected best right away; see
+    `~/Study/mistake-memory/README.md`). Never ask me how sure I am. Treat an answer as sure unless it shows
+    doubt: "I think", "maybe", "not sure", "chyba", "może", "nie wiem", "strzelam", two answers at once, a trailing
+    `?`, or a dashboard note `(How I answered: …)` saying I marked it as a guess, typed for long or rewrote it.
+    - Sure and wrong = a wrong belief: correct it at once with a side-by-side contrast (what I thought, what's
+      right, and why), so the surprise makes it stick.
+    - Unsure and wrong = a gap: teach the missing piece, add ` · guessed` to the row's My answer, and give it one
+      more fresh question later (this session or next time).
+    - Unsure and right = luck: no Checks date; ask a fresh version later.
+    - In the dashboard, when a right answer adds a Checks date, end the reply with a line `[[knew-or-guessed P3]]`
+      (the habit's ID, or `[[knew-or-guessed]]` for a one-off). The page shows "Knew it / Guessed" buttons; if I
+      say I guessed, remove that date.
 - `sessions/YYYY-MM-DD.md`: 3–6 bullets — what we covered, what's shaky, what to do next time.
 - **Event log:** each time you save `progress.md`, run once per topic touched and per kind of activity since
   the last save: `~/Study/.tools/study log <Subject> --topic "<exact progress.md name>" --kind
