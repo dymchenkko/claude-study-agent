@@ -38,7 +38,7 @@
 | Area | Feature | What it does |
 |---|---|---|
 | **Sources** | Teaches from your materials | Every explanation cites your own files, like `(Lecture3.pdf p.12)` or `(Lecture5.mp4 [00:14:30])`. No answers from thin air. |
-| **Memory** | Remembers what you forgot | Spaced repetition per topic (1 → 3 → 7 → 16 → 35 days) and a log of every mistake, linked to the habit behind it and re-tested with fresh examples until it's fixed. It also remembers which of its explanations worked for you. [How the mistake memory works](mistake-memory/README.md). |
+| **Memory** | Remembers what you forgot | Spaced repetition per topic (1 → 3 → 7 → 16 → 35 days) and a log of every mistake, linked to the habit behind it and re-tested with fresh examples until it's fixed. It also remembers which of its explanations worked for you, and corrects mistakes you were sure about first ([the hypercorrection effect](mistake-memory/README.md#8-confident-mistakes-corrected-first-the-hypercorrection-effect)). [How the mistake memory works](mistake-memory/README.md). |
 | **Method** | Tutors, doesn't lecture | One idea at a time (≤ 150 words), then a 2–5 minute task. Hints before answers, honest grading. |
 | **Trust** | Checks its own questions | Every quiz and mock-exam question is re-answered from its cited page before you see it; wrong, ambiguous or give-away questions are dropped. Grades the content, not length or confidence, and doesn't give in when you just insist. |
 | **Exams** | Mock exams in your format | Quizzes and full mock exams that match your course's real exam, with a weak-spot report and revision plan. |
