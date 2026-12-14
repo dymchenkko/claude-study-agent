@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Claude Study Agent — AI tutor that studies from your own lecture PDFs</title>
-<meta name="description" content="Open-source AI study tutor for university students, built on Claude Code. It learns from your own lecture slides, PDFs and recordings, teaches topic by topic with citations, quizzes you with spaced repetition, logs mistakes and builds mock exams in your real exam format. Runs locally, no API key.">
+<meta name="description" content="Claude Study Agent is an open-source AI study tutor for university students, built on Claude Code. It learns from your own lecture slides, PDFs and recordings, teaches topic by topic with citations, quizzes you with spaced repetition, logs mistakes and builds mock exams in your real exam format. Runs locally, no API key.">
 <link rel="canonical" href="https://dymchenkko.github.io/claude-study-agent/">
-<meta name="keywords" content="AI study tutor, study from lecture PDFs, Claude Code, NotebookLM for exam revision, works with Anki, spaced repetition, mock exams, turn slides into flashcards, local RAG for students, semantic search PDF, lecture transcription, exam prep AI">
 <meta name="author" content="dymchenkko">
 <meta name="robots" content="index, follow">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#efe7d8">
 
-<!-- Open Graph -->
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Claude Study Agent">
 <meta property="og:title" content="Claude Study Agent — AI tutor that studies from your own lecture PDFs">
@@ -19,16 +19,16 @@
 <meta property="og:image" content="https://dymchenkko.github.io/claude-study-agent/assets/social-preview.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
-
-<!-- Twitter -->
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Claude Study Agent — AI tutor that studies from your own lecture PDFs">
 <meta name="twitter:description" content="Open-source AI study tutor built on Claude Code. Teaches from your own materials with citations, spaced repetition and mock exams. Local-first, no API key.">
 <meta name="twitter:image" content="https://dymchenkko.github.io/claude-study-agent/assets/social-preview.png">
 
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2315803D'/%3E%3Ctext x='16' y='23' font-size='20' text-anchor='middle' fill='white' font-family='sans-serif'%3E%E2%9C%93%3C/text%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23741f2b'/%3E%3Ctext x='16' y='24' font-size='22' text-anchor='middle' fill='%23f7f0e3' font-family='Georgia,serif' font-weight='700'%3ES%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=UnifrakturMaguntia&display=swap" rel="stylesheet">
 
-<!-- Structured data: the single strongest signal for AI search engines -->
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -40,16 +40,17 @@
   "url": "https://dymchenkko.github.io/claude-study-agent/",
   "codeRepository": "https://github.com/dymchenkko/claude-study-agent",
   "license": "https://opensource.org/licenses/MIT",
+  "dateModified": "2026-12-14",
   "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
   "author": { "@type": "Person", "name": "dymchenkko" },
-  "keywords": "AI study tutor, Claude Code, spaced repetition, mock exams, lecture PDFs, NotebookLM for exam revision, works with Anki, local-first, OCR, semantic search",
   "featureList": [
     "Teaches from your own course materials with page and timestamp citations",
     "Spaced repetition schedule per topic (1, 3, 7, 16, 35 days)",
-    "Logs every mistake and re-tests it until fixed",
+    "Logs every mistake and the habit behind it, re-tests it on fresh examples until fixed",
     "Mock exams in your course's real exam format",
     "Local lecture transcription with whisper.cpp",
-    "Offline cross-language semantic search over your files"
+    "Offline cross-language semantic search over your files",
+    "Local study dashboard with today's plan and points at stake"
   ]
 }
 </script>
@@ -58,167 +59,380 @@
   "@context": "https://schema.org",
   "@type": "FAQPage",
   "mainEntity": [
-    {
-      "@type": "Question",
-      "name": "What is Claude Study Agent?",
-      "acceptedAnswer": { "@type": "Answer", "text": "It is an open-source AI tutor for university courses, built as a set of Claude Code skills. You put your lecture slides, PDFs and recordings in a folder; it converts them to searchable text, teaches you topic by topic with short tasks and citations, schedules reviews with spaced repetition, logs your mistakes and builds mock exams in your course's exam format." }
-    },
-    {
-      "@type": "Question",
-      "name": "How is it different from NotebookLM, ChatGPT or Anki?",
-      "acceptedAnswer": { "@type": "Answer", "text": "NotebookLM is great for asking questions about your sources and generating quizzes, but each session starts fresh: it doesn't keep a review schedule, remember which ideas you keep getting wrong, or decide what you should study today. Anki is the best tool for memorising facts card by card, but you write or import the cards yourself, and it can't explain a lecture or test whether you understood it. Claude Study Agent runs the whole loop from your own files: it teaches one idea at a time, grades you, logs why you got something wrong, schedules topic reviews and builds mock exams in your real exam format. It works well alongside Anki: use it to understand, Anki to memorise." }
-    },
-    {
-      "@type": "Question",
-      "name": "Do I need an API key and what does it cost?",
-      "acceptedAnswer": { "@type": "Answer", "text": "No API key. It runs on your existing Claude Pro or Max subscription through Claude Code. Conversion, OCR, transcription and semantic search are free, open-source and run on your own machine." }
-    },
-    {
-      "@type": "Question",
-      "name": "Do my lecture files get uploaded anywhere?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Your files stay on your computer. Conversion, OCR, transcription and the search index all run locally. Only the passages the tutor reads while teaching are sent to Claude, like any Claude Code session." }
-    },
-    {
-      "@type": "Question",
-      "name": "Which file types and languages does it support?",
-      "acceptedAnswer": { "@type": "Answer", "text": "PDF (including scanned PDFs via OCR), PPTX, DOCX, XLSX, Markdown and text, plus video and audio (MP4, MOV, MKV, WEBM, M4A, MP3, WAV) and lecture links. Materials can be in any language Claude reads, and semantic search works across languages." }
-    }
+    { "@type": "Question", "name": "What is Claude Study Agent?",
+      "acceptedAnswer": { "@type": "Answer", "text": "An open-source AI tutor for university courses, built as a set of Claude Code skills. You put your lecture slides, PDFs and recordings in a folder; it converts them to searchable text, teaches you topic by topic with short tasks, schedules reviews with spaced repetition, logs your mistakes and builds mock exams in your course's exam format." } },
+    { "@type": "Question", "name": "How is it different from NotebookLM, ChatGPT or Anki?",
+      "acceptedAnswer": { "@type": "Answer", "text": "NotebookLM is great for asking questions about your sources and generating quizzes, but each session starts fresh: it doesn't keep a review schedule, remember which ideas you keep getting wrong, or decide what you should study today. Anki is the best tool for memorising facts card by card, but you write or import the cards yourself, and it can't explain a lecture or test whether you understood it. Claude Study Agent runs the whole loop from your own files: it teaches one idea at a time, grades you, logs why you got something wrong, schedules topic reviews and builds mock exams in your real exam format. It works well alongside Anki: use it to understand, Anki to memorise." } },
+    { "@type": "Question", "name": "Do I need an API key? What does it cost?",
+      "acceptedAnswer": { "@type": "Answer", "text": "No API key. It runs on your existing Claude Pro or Max subscription through Claude Code, and sessions count towards your normal plan limits. Every other part (conversion, OCR, transcription, semantic search) is free and open-source and runs on your machine." } },
+    { "@type": "Question", "name": "Do my lecture files get uploaded anywhere?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Your files stay on your computer. Conversion, OCR, transcription and the search index all run locally. When the tutor teaches, the passages it reads are sent to Claude as part of the conversation, like any Claude Code session." } },
+    { "@type": "Question", "name": "Can I trust the questions and the grading?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Before you see a quiz or mock exam, it answers each question again using only the cited page of your lecture, and drops questions where the answer doesn't match, more than one option fits, or the wording gives it away. When you dispute a grade, it re-checks the source and changes the grade only if the source supports you. Every question and explanation cites the page, slide or timestamp." } },
+    { "@type": "Question", "name": "Which file types and languages does it support?",
+      "acceptedAnswer": { "@type": "Answer", "text": "PDF (including scanned PDFs via OCR), PPTX, DOCX, XLSX, Markdown and text, plus video and audio (MP4, MOV, MKV, WEBM, M4A, MP3, WAV) and lecture links. Materials can be in any language Claude reads, and semantic search works across languages." } }
   ]
 }
 </script>
 
 <style>
-  :root{
-    --green:#15803D; --orange:#C2410C; --ink:#1F1B16; --muted:#6B6359;
-    --cream:#FBF8F3; --card:#FFFFFF; --line:#E7E0D5;
-  }
-  :root:not([data-theme="light"]){}
-  @media (prefers-color-scheme: dark){
-    :root:not([data-theme="light"]){
-      --ink:#F2ECE3; --muted:#B4AA9C; --cream:#17140F; --card:#211C16; --line:#352E25;
-      --green:#4ADE80; --orange:#FB923C;
-    }
-  }
-  :root[data-theme="dark"]{
-    --ink:#F2ECE3; --muted:#B4AA9C; --cream:#17140F; --card:#211C16; --line:#352E25;
-    --green:#4ADE80; --orange:#FB923C;
-  }
-  *{box-sizing:border-box}
-  body{margin:0;background:var(--cream);color:var(--ink);
-    font:17px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
-    -webkit-font-smoothing:antialiased}
-  .wrap{max-width:860px;margin:0 auto;padding:0 16px}
-  a{color:var(--orange);text-decoration:none}
-  a:hover{text-decoration:underline}
-  header{text-align:center;padding:64px 0 24px}
-  .logo{width:60px;height:60px;border-radius:14px;background:var(--green);display:inline-flex;
-    align-items:center;justify-content:center;color:#fff;font-size:34px;margin-bottom:18px}
-  h1{font-size:2.3rem;line-height:1.15;margin:.2em 0}
-  .tag{font-size:1.2rem;color:var(--muted);max-width:620px;margin:0 auto 1.4em}
-  .cta{display:inline-flex;gap:10px;flex-wrap:wrap;justify-content:center}
-  .btn{display:inline-block;padding:11px 20px;border-radius:9px;font-weight:600}
-  .btn-primary{background:var(--green);color:#fff}
-  .btn-ghost{border:1px solid var(--line);color:var(--ink)}
-  .badges{margin-top:18px;color:var(--muted);font-size:.9rem}
-  section{padding:30px 0;border-top:1px solid var(--line)}
-  h2{font-size:1.5rem;margin:.2em 0 .6em}
-  .features{display:flex;flex-direction:column}
-  .feature{display:grid;grid-template-columns:118px 1fr;gap:24px;padding:18px 0;border-top:1px solid var(--line)}
-  .feature:first-child{border-top:0}
-  .feature .cat{font-size:.72rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--green);padding-top:3px}
-  .feature h3{margin:0 0 3px;font-size:1.04rem;letter-spacing:-.01em}
-  .feature p{margin:0;color:var(--muted);font-size:.95rem}
-  .feature code{border:1px solid var(--line);border-radius:5px;padding:.5px 5px;font-size:.85em}
-  @media(max-width:620px){.feature{grid-template-columns:1fr;gap:5px}.feature .cat{padding-top:0}h1{font-size:1.9rem}}
-  pre{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;
-    overflow:auto;font-size:.92rem}
-  code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
-  table{width:100%;border-collapse:collapse;font-size:.95rem}
-  th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
-  th{color:var(--muted);font-weight:600}
-  .yes{color:var(--green);font-weight:700}
-  .no{color:var(--muted)}
-  details{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:2px 16px;margin:10px 0}
-  summary{cursor:pointer;font-weight:600;padding:12px 0}
-  details p{color:var(--muted);margin:.2em 0 1em}
-  footer{text-align:center;color:var(--muted);font-size:.9rem;padding:40px 0}
-  ol{padding-left:1.2em} ol li{margin:.3em 0}
+:root{
+  --paper: oklch(94.5% 0.018 80);
+  --surface: oklch(98.6% 0.012 85);
+  --ink: oklch(24% 0.025 50);
+  --muted: oklch(42% 0.03 55);
+  --faint: oklch(58% 0.03 60);
+  --line: oklch(86% 0.025 75);
+  --line-strong: oklch(70% 0.04 60);
+  --btn: oklch(95.5% 0.02 80);
+  --btn-hover: oklch(92% 0.03 78);
+  --accent: oklch(40% 0.13 18);
+  --accent-deep: oklch(34% 0.12 18);
+  --accent-ink: oklch(97% 0.015 85);
+  --accent-soft: oklch(93% 0.03 20);
+  --hl: oklch(87% 0.1 88);
+  --hl-ink: oklch(30% 0.06 70);
+  --bad: oklch(50% 0.17 32);
+  --good: oklch(46% 0.1 150);
+  --shadow: 0 1px 1px oklch(30% 0.04 60 / .08), 0 10px 28px -12px oklch(30% 0.04 60 / .28);
+  --serif: "EB Garamond", "Iowan Old Style", Georgia, serif;
+  --gothic: "UnifrakturMaguntia", "EB Garamond", Georgia, serif;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --dots: radial-gradient(circle at 1px 1px, oklch(72% 0.03 70 / .5) 1px, transparent 1.4px);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--paper);color:var(--ink);font:19px/1.6 var(--serif);
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+::selection{background:var(--hl);color:var(--ink)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:3px}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:3px}
+a:hover{color:var(--accent-deep)}
+code{font-family:var(--mono);font-size:.8em}
+.ico{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* top bar */
+.bar{position:sticky;top:0;z-index:5;background:color-mix(in oklch,var(--paper) 92%,transparent);
+  backdrop-filter:saturate(1.2) blur(6px);border-bottom:1px solid var(--line)}
+.bar .in{max-width:1180px;margin:0 auto;padding:10px 28px;display:flex;align-items:center;gap:28px}
+.wordmark{font-family:var(--gothic);font-size:27px;line-height:1;color:var(--ink);text-decoration:none;margin-right:auto}
+.bar nav{display:flex;gap:22px;font-size:17px}
+.bar nav a{color:var(--muted);text-decoration:none}
+.bar nav a:hover{color:var(--ink)}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;gap:8px;height:46px;padding:0 20px;border-radius:9px;
+  font:600 17.5px/1 var(--serif);letter-spacing:.02em;text-decoration:none;cursor:pointer;
+  border:1px solid var(--line-strong);background:var(--btn);color:var(--ink);transition:background .15s,border-color .15s}
+.btn:hover{background:var(--btn-hover);border-color:var(--faint);color:var(--ink)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);box-shadow:0 1px 0 oklch(25% .1 18 / .3)}
+.btn.primary:hover{background:var(--accent-deep);border-color:var(--accent-deep);color:var(--accent-ink)}
+.btn.small{height:36px;padding:0 13px;font-size:15.5px}
+
+/* hero */
+.hero{max-width:1180px;margin:0 auto;padding:64px 28px 72px;display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1.02fr);gap:56px;align-items:center}
+.hero h1{font-weight:500;font-size:clamp(2.5rem,4.6vw,3.9rem);line-height:1.04;letter-spacing:-.015em;margin:0 0 22px;text-wrap:balance}
+.hero > *{min-width:0}
+.hero h1 em{font-style:italic;white-space:nowrap;background:linear-gradient(transparent 58%,var(--hl) 58%, var(--hl) 92%,transparent 92%);padding:0 .08em}
+.lede{font-size:21px;line-height:1.55;color:var(--muted);margin:0 0 28px;max-width:34em}
+.lede strong{color:var(--ink);font-weight:600}
+.install{display:flex;align-items:stretch;max-width:520px;border:1px solid var(--line-strong);border-radius:10px;background:var(--surface);overflow:hidden;margin-bottom:16px}
+.install pre{min-width:0;margin:0;padding:12px 16px;flex:1;overflow:auto;font:14px/1.6 var(--mono);color:var(--ink)}
+.install pre .c{color:var(--faint)}
+.copy{border:0;border-left:1px solid var(--line);background:var(--btn);color:var(--muted);padding:0 14px;cursor:pointer;font:600 14px var(--sans);display:flex;align-items:center;gap:6px}
+.copy:hover{background:var(--btn-hover);color:var(--ink)}
+.actions{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:26px}
+.facts{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:6px 20px;font:15px/1.4 var(--sans);color:var(--muted)}
+.facts li{display:flex;align-items:center;gap:7px}
+.facts .ico{width:16px;height:16px;color:var(--good)}
+
+/* the notebook page with a live session */
+.page{margin:0;position:relative;background-color:var(--surface);background-image:var(--dots);background-size:22px 22px;background-position:11px 11px;
+  border:1px solid var(--line-strong);border-radius:6px 14px 14px 6px;box-shadow:var(--shadow);padding:26px 30px 24px 44px}
+.page::before{content:"";position:absolute;left:18px;top:0;bottom:0;width:1px;background:oklch(70% 0.09 20 / .55)}
+.page .meta{display:flex;justify-content:space-between;align-items:baseline;font-style:italic;color:var(--faint);font-size:15.5px;margin-bottom:14px}
+.page .cmd{display:inline-block;font:13.5px var(--mono);background:var(--btn);border:1px solid var(--line);border-radius:6px;padding:3px 9px;color:var(--ink);margin-bottom:14px}
+.page p{margin:0 0 12px;font-size:18.5px;line-height:1.5}
+.cite{background:var(--hl);color:var(--hl-ink);font-style:italic;font-size:15px;padding:1px 6px;border-radius:2px;white-space:nowrap}
+.task{border:1px solid var(--line);background:color-mix(in oklch,var(--surface) 85%,transparent);border-radius:8px;padding:10px 14px;margin:4px 0 14px}
+.task b{font-weight:600}
+.me{margin:0 0 14px auto;width:fit-content;max-width:80%;background:var(--accent-soft);border:1px solid oklch(84% 0.05 20);border-radius:14px 4px 14px 14px;padding:6px 14px;font:16px/1.4 var(--sans)}
+.verdict{display:flex;gap:10px;align-items:flex-start}
+.verdict .mark{flex:none;width:24px;height:24px;margin-top:3px;color:var(--bad)}
+.logged{display:flex;gap:8px;align-items:center;font:13.5px/1.4 var(--sans);color:var(--muted);border-top:1px dashed var(--line-strong);padding-top:11px;margin-top:6px}
+.logged .ico{width:15px;height:15px;color:var(--accent)}
+.page .label{position:absolute;right:16px;bottom:-26px;font-size:14px;font-style:italic;color:var(--faint)}
+
+/* sections */
+main section{max-width:1180px;margin:0 auto;padding:84px 28px}
+.rule{border-top:1px solid var(--line)}
+h2{font-weight:500;font-size:clamp(2rem,3.2vw,2.7rem);line-height:1.1;letter-spacing:-.01em;margin:0 0 14px;text-wrap:balance}
+.sub{color:var(--muted);font-size:20px;max-width:40em;margin:0 0 44px}
+
+/* dashboard proof */
+.shot{margin:0;border:1px solid var(--line-strong);border-radius:12px;overflow:hidden;box-shadow:var(--shadow);background:var(--surface)}
+.shot img{display:block;width:100%;height:auto}
+.shot figcaption{font-style:italic;color:var(--muted);font-size:16px;padding:12px 18px;border-top:1px solid var(--line);background:var(--surface)}
+
+/* what it does: an index, not cards */
+.index{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:64px}
+.entry{display:grid;grid-template-columns:30px 1fr;gap:14px;padding:22px 0;border-top:1px solid var(--line)}
+.entry .ico{width:24px;height:24px;color:var(--accent);margin-top:4px}
+.entry h3{margin:0 0 4px;font-size:22px;font-weight:600;line-height:1.25}
+.entry p{margin:0;color:var(--muted);font-size:18px}
+
+/* the loop */
+.loop{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border:1px solid var(--line-strong);border-radius:12px;background:var(--surface);overflow:hidden}
+.step{padding:22px 22px 24px;border-left:1px solid var(--line)}
+.step:first-child{border-left:0}
+.step code{display:inline-block;font-size:15px;color:var(--accent);background:var(--accent-soft);border-radius:5px;padding:2px 8px;margin-bottom:10px}
+.step h3{margin:0 0 6px;font-size:21px;font-weight:600}
+.step p{margin:0;color:var(--muted);font-size:17px;line-height:1.5}
+.who{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:56px;align-items:start}
+.who p{margin:0 0 14px}
+.who ul{margin:0;padding:0;list-style:none}
+.who li{padding:10px 0;border-top:1px solid var(--line);display:flex;gap:12px}
+.who li .ico{color:var(--accent);margin-top:6px}
+
+/* comparison ledger */
+.ledger{width:100%;border-collapse:collapse;font-size:17.5px;background:var(--surface);border:1px solid var(--line-strong);border-radius:12px;overflow:hidden}
+.ledger th,.ledger td{padding:12px 16px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.ledger thead th{font-weight:600;font-size:16px;color:var(--muted);background:var(--btn)}
+.ledger thead th.us{color:var(--accent-ink);background:var(--accent)}
+.ledger td.us{background:oklch(96% 0.02 20)}
+.ledger tr:last-child td{border-bottom:0}
+.y{color:var(--good);font-weight:600}
+.n{color:var(--faint)}
+.tablewrap{overflow-x:auto;border-radius:12px}
+
+/* FAQ */
+.faq{max-width:860px}
+.faq details{border-top:1px solid var(--line)}
+.faq details:last-child{border-bottom:1px solid var(--line)}
+.faq summary{cursor:pointer;list-style:none;padding:18px 0;font-size:22px;font-weight:600;display:flex;justify-content:space-between;gap:20px}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary .ico{transition:transform .2s;color:var(--accent);margin-top:7px}
+.faq details[open] summary .ico{transform:rotate(45deg)}
+.faq details p{margin:0 0 20px;color:var(--muted);max-width:44em}
+
+/* close */
+.close{text-align:center;padding:96px 28px 72px}
+.close .wordmark{font-size:46px;display:block;margin-bottom:16px}
+.close p{color:var(--muted);margin:0 auto 26px;max-width:32em}
+.close .actions{justify-content:center}
+footer{border-top:1px solid var(--line);font:14px/1.5 var(--sans);color:var(--muted)}
+footer .in{max-width:1180px;margin:0 auto;padding:22px 28px;display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between}
+
+@media (max-width: 960px){
+  .hero{grid-template-columns:1fr;gap:48px;padding-top:44px}
+  .index{grid-template-columns:1fr}
+  .loop{grid-template-columns:1fr 1fr}
+  .step:nth-child(3){border-left:0}
+  .step:nth-child(n+3){border-top:1px solid var(--line)}
+  .who{grid-template-columns:1fr;gap:28px}
+}
+@media (max-width: 600px){
+  body{font-size:18px}
+  .bar nav a:not(.gh){display:none}
+  .bar .in,.hero,main section{padding-left:18px;padding-right:18px}
+  .lede{font-size:19px}
+  .page{padding:22px 18px 20px 34px}
+  .page::before{left:13px}
+  .page .meta span+span{display:none}
+  .page .label{position:static;display:block;margin-top:12px}
+  .hero{padding-bottom:48px}
+  .loop{grid-template-columns:1fr}
+  .step{border-left:0;border-top:1px solid var(--line)}
+  .step:first-child{border-top:0}
+  main section{padding-top:64px;padding-bottom:64px}
+}
+@media (prefers-reduced-motion: no-preference){
+  .page{animation:settle .9s cubic-bezier(.16,1,.3,1) both}
+  @keyframes settle{from{transform:translateY(10px) rotate(.6deg);box-shadow:0 1px 1px oklch(30% 0.04 60 / .04)}to{transform:none}}
+}
 </style>
 </head>
 <body>
-<div class="wrap">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-cross" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/></symbol>
+  <symbol id="i-gh" viewBox="0 0 24 24"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z"/><path d="M6.5 8h2M6.5 11h2M15.5 8h2"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/><path d="M8.5 14.5l2 2 4-4"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20l1-4.5L15.5 5a2.1 2.1 0 0 1 3 3L8 18.5z"/><path d="M13.5 7l3 3"/></symbol>
+  <symbol id="i-exam" viewBox="0 0 24 24"><path d="M7 3.5h7.5L19 8v11.5a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1z"/><path d="M14 3.5V8h5M9 13l1.5 1.5L13 12M9 17.5h6"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></symbol>
+  <symbol id="i-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/></symbol>
+</svg>
 
-<header>
-  <div class="logo">✓</div>
-  <h1>Claude Study Agent</h1>
-  <p class="tag">An open-source AI tutor that studies from <i>your own</i> lecture slides, PDFs and recordings — then quizzes you with spaced repetition and builds mock exams in your real exam format.</p>
-  <div class="cta">
-    <a class="btn btn-primary" href="https://github.com/dymchenkko/claude-study-agent">View on GitHub</a>
-    <a class="btn btn-ghost" href="#quick-start">Quick start</a>
+<header class="bar">
+  <div class="in">
+    <a class="wordmark" href="#top">Claude Study Agent</a>
+    <nav aria-label="Sections">
+      <a href="#how">How it works</a>
+      <a href="#compare">Compare</a>
+      <a href="#faq">FAQ</a>
+      <a class="gh" href="https://github.com/dymchenkko/claude-study-agent">GitHub</a>
+    </nav>
   </div>
-  <div class="badges">MIT licensed · built for Claude Code · macOS / Linux / WSL · no API key · your files stay local</div>
 </header>
 
-<section id="what">
-  <h2>What it does</h2>
-  <div class="features">
-    <div class="feature"><div class="cat">Sources</div><div><h3>Teaches from your materials</h3><p>Every explanation cites your own files, like <code>(Lecture3.pdf p.12)</code> or <code>(Lecture5.mp4 [00:14:30])</code>. No answers from thin air.</p></div></div>
-    <div class="feature"><div class="cat">Memory</div><div><h3>Remembers what you forgot</h3><p>Spaced repetition per topic (1 → 3 → 7 → 16 → 35 days) and a log of every mistake, re-tested until it is fixed.</p></div></div>
-    <div class="feature"><div class="cat">Method</div><div><h3>Tutors, doesn't lecture</h3><p>One idea at a time (≤ 150 words), then a 2–5 minute task. Hints before answers, honest grading.</p></div></div>
-    <div class="feature"><div class="cat">Exams</div><div><h3>Mock exams in your format</h3><p>Quizzes and full mock exams that match your course's real exam, with a weak-spot report and revision plan.</p></div></div>
-    <div class="feature"><div class="cat">Recordings</div><div><h3>Transcribes lectures locally</h3><p>Video and audio become timestamped text with whisper.cpp, on your machine. Paste a lecture link and it downloads it.</p></div></div>
-    <div class="feature"><div class="cat">Search</div><div><h3>Finds things by meaning</h3><p>Optional offline semantic search: a question in one language finds the slide in another. Scanned PDFs are read with OCR.</p></div></div>
+<main id="top">
+<section class="hero" aria-labelledby="h1">
+  <div>
+    <h1 id="h1">The AI tutor that studies <em>your own</em> lectures</h1>
+    <p class="lede"><strong>Claude Study Agent</strong> is an open-source study agent for Claude Code. It learns from your lecture PDFs, slides and recordings, teaches one idea at a time with citations, quizzes you with spaced repetition and builds mock exams in your real exam format.</p>
+    <div class="install">
+      <pre><code>git clone https://github.com/dymchenkko/claude-study-agent.git ~/Study
+cd ~/Study &amp;&amp; claude   <span class="c"># then type /setup</span></code></pre>
+      <button class="copy" type="button" data-copy="git clone https://github.com/dymchenkko/claude-study-agent.git ~/Study && cd ~/Study && claude" aria-label="Copy install commands"><svg class="ico" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy</span></button>
+    </div>
+    <div class="actions">
+      <a class="btn primary" href="https://github.com/dymchenkko/claude-study-agent"><svg class="ico" aria-hidden="true"><use href="#i-gh"/></svg>View on GitHub</a>
+      <a class="btn" href="#how">How it works</a>
+    </div>
+    <ul class="facts">
+      <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Open source, MIT</li>
+      <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>No API key</li>
+      <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Your files stay on your computer</li>
+      <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>macOS, Linux, Windows (WSL)</li>
+    </ul>
+  </div>
+
+  <figure class="page" aria-label="Example tutoring session">
+    <div class="meta"><span>Example-Subject · membrane transport</span><span>Lecture 1</span></div>
+    <span class="cmd">/learn Example-Subject osmosis</span>
+    <p>Osmosis is the passive movement of water across a selectively permeable membrane, towards the side with the higher solute concentration. <span class="cite">Lecture1-Membrane-transport.pdf p.2</span></p>
+    <div class="task"><b>Micro-task, 2 min.</b> A red blood cell is placed in a hypertonic solution. Does water move in or out, and what happens to the cell?</div>
+    <div class="me">in, so it swells</div>
+    <div class="verdict">
+      <svg class="ico mark" aria-label="Wrong"><use href="#i-cross"/></svg>
+      <p>Not quite: hypertonic means more solute <i>outside</i>, so water moves out and the cell shrinks (crenation). Simpler step first: which side has more solute?</p>
+    </div>
+    <div class="logged"><svg class="ico" aria-hidden="true"><use href="#i-flag"/></svg>Logged to mistakes.md · re-tested on a fresh example at the next review</div>
+    <figcaption class="label">An example session, from the included demo course</figcaption>
+  </figure>
+</section>
+
+<section class="rule" id="dashboard" aria-labelledby="h-dash">
+  <h2 id="h-dash">One screen for today</h2>
+  <p class="sub">Run <code>study gui</code> for a local dashboard: today's ten-minute plan, the test that is closest, and a tutor that answers from your lectures and shows where.</p>
+  <figure class="shot">
+    <img src="assets/study-gui.jpg" width="1485" height="812" loading="lazy" alt="The Claude Study Agent dashboard: a list of courses on the left, today's plan with a Start the 10 minutes button, and the tutor chat citing Wykład 2 at 00:20:02.">
+    <figcaption>The study dashboard. Course names are blurred; it runs in your browser, on your machine.</figcaption>
+  </figure>
+</section>
+
+<section class="rule" id="features" aria-labelledby="h-feat">
+  <h2 id="h-feat">What it does</h2>
+  <p class="sub">A whole study loop around your course and its exam, not a chat over your documents.</p>
+  <div class="index">
+    <div class="entry"><svg class="ico" aria-hidden="true"><use href="#i-book"/></svg><div><h3>Teaches from your materials</h3><p>Every explanation cites your own files, like <span class="cite">Lecture3.pdf p.12</span> or <span class="cite">Lecture5.mp4 [00:14:30]</span>. When something isn't in your materials, it says so.</p></div></div>
+    <div class="entry"><svg class="ico" aria-hidden="true"><use href="#i-cal"/></svg><div><h3>Remembers what you forgot</h3><p>Spaced repetition per topic, on the ladder 1, 3, 7, 16, 35 days. Today's plan starts with what is due.</p></div></div>
+    <div class="entry"><svg class="ico" aria-hidden="true"><use href="#i-flag"/></svg><div><h3>Knows why you got it wrong</h3><p>Each mistake is linked to the habit behind it and re-checked on a fresh example, never the old question, until it is fixed.</p></div></div>
+    <div class="entry"><svg class="ico" aria-hidden="true"><use href="#i-pen"/></svg><div><h3>Tutors, doesn't lecture</h3><p>One idea at a time in under 150 words, then a 2–5 minute task. Hints before answers, honest grading.</p></div></div>
+    <div class="entry"><svg class="ico" aria-hidden="true"><use href="#i-exam"/></svg><div><h3>Mock exams in your format</h3><p>Quizzes and full mock exams that match your course's real exam. Each question is checked against its cited page before you see it.</p></div></div>
+    <div class="entry"><svg class="ico" aria-hidden="true"><use href="#i-mic"/></svg><div><h3>Transcribes lectures locally</h3><p>Video and audio become timestamped text with whisper.cpp, on your machine. Paste a lecture link and it downloads it.</p></div></div>
+    <div class="entry"><svg class="ico" aria-hidden="true"><use href="#i-search"/></svg><div><h3>Finds things by meaning</h3><p>Offline hybrid search: a question in Polish finds the English slide. Scanned PDFs are read with OCR.</p></div></div>
+    <div class="entry"><svg class="ico" aria-hidden="true"><use href="#i-dot"/></svg><div><h3>Knows what's at stake</h3><p>List your tests, homework and labs with dates and points. A test within 14 days puts that course in focus.</p></div></div>
   </div>
 </section>
 
-<section id="who">
-  <h2>Who it is for</h2>
-  <p>University and college students who learn from their own course materials and want an AI tutor that is grounded in those materials rather than the open web — especially anyone revising for exams, juggling several courses, or working with lecture recordings and scanned notes. It is a local-first, open-source alternative to pasting slides into a general chatbot, and a more active companion than a flashcard deck.</p>
+<section class="rule" id="how" aria-labelledby="h-how">
+  <h2 id="h-how">How it works</h2>
+  <p class="sub">A folder on your computer becomes your study system. Four commands inside Claude Code.</p>
+  <div class="loop">
+    <div class="step"><code>/setup</code><h3>Set up once</h3><p>Checks your machine, installs what is missing and creates your first course.</p></div>
+    <div class="step"><code>/ingest</code><h3>Add your lectures</h3><p>Drop slides, PDFs, recordings and notes into <code>materials/</code>. It converts them and builds a topic map.</p></div>
+    <div class="step"><code>/today</code><h3>Study 15 minutes</h3><p>Due reviews first, then the next topic with short tasks. Your progress is saved for next time.</p></div>
+    <div class="step"><code>/exam</code><h3>Rehearse the exam</h3><p>A mock exam in the real format, graded, with a weak-spot report and a revision plan.</p></div>
+  </div>
 </section>
 
-<section id="quick-start">
-  <h2>Quick start</h2>
-  <pre><code>git clone https://github.com/dymchenkko/claude-study-agent.git ~/Study
-cd ~/Study &amp;&amp; claude          # then type /setup</code></pre>
-  <ol>
-    <li><b>/setup</b> checks your machine, installs what is missing and creates your first subject.</li>
-    <li>Drop files into <code>&lt;Subject&gt;/materials/</code> — slides, PDFs, videos, notes.</li>
-    <li>Type <b>/ingest &lt;Subject&gt;</b>. It converts everything and builds a topic map.</li>
-    <li>Type <b>/today</b> every day. That's it.</li>
-  </ol>
-  <p>No files yet? <code>/learn Example-Subject osmosis</code> uses the included demo course.</p>
+<section class="rule" id="who" aria-labelledby="h-who">
+  <div class="who">
+    <div>
+      <h2 id="h-who">Who it is for</h2>
+      <p>University and college students who learn from <i>their own</i> course materials and want a tutor grounded in those files rather than the open web.</p>
+      <p class="sub" style="margin:0">It also works for anyone with a pile of documents and a test date: PhD qualifying exams, professional certifications, or the docs of a new job.</p>
+    </div>
+    <ul>
+      <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><span>Revising for exams across several courses at once</span></li>
+      <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><span>Learning from lecture recordings and scanned notes</span></li>
+      <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><span>No time to turn slides into flashcards by hand</span></li>
+      <li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><span>Already paying for Claude Pro or Max</span></li>
+    </ul>
+  </div>
 </section>
 
-<section id="different">
-  <h2>How is it different?</h2>
-  <table>
-    <tr><th></th><th>General AI chatbot</th><th>NotebookLM</th><th>Anki</th><th>Claude Study Agent</th></tr>
-    <tr><td>Answers from <i>your</i> materials, with citations</td><td>partly</td><td class="yes">✓</td><td class="no">✗</td><td class="yes">✓</td></tr>
-    <tr><td>Writes the questions for you</td><td class="yes">✓</td><td class="yes">✓</td><td>add-ons / shared decks</td><td class="yes">✓</td></tr>
-    <tr><td>Spaced repetition</td><td class="no">✗</td><td class="no">✗</td><td class="yes">✓ (per card, FSRS)</td><td class="yes">✓ (per topic)</td></tr>
-    <tr><td>Remembers <i>why</i> you got it wrong</td><td class="no">✗</td><td class="no">✗</td><td class="no">✗</td><td class="yes">✓</td></tr>
-    <tr><td>Decides what to study today</td><td class="no">✗</td><td class="no">✗</td><td>due cards</td><td class="yes">✓</td></tr>
-    <tr><td>Mock exams in your real exam format</td><td class="no">✗</td><td class="no">✗</td><td class="no">✗</td><td class="yes">✓</td></tr>
-    <tr><td>Lecture recordings</td><td>partly</td><td class="yes">✓</td><td class="no">✗</td><td class="yes">✓ (transcribed locally)</td></tr>
-    <tr><td>Free, with a phone app</td><td>partly</td><td class="yes">✓</td><td class="yes">✓ (iOS app is paid)</td><td class="no">✗ (needs Claude Code on a computer)</td></tr>
+<section class="rule" id="compare" aria-labelledby="h-cmp">
+  <h2 id="h-cmp">How it compares to NotebookLM, ChatGPT and Anki</h2>
+  <p class="sub">Each is good at something. Claude Study Agent is built for the whole run-up to an exam, and works well alongside Anki: use it to understand, Anki to memorise.</p>
+  <div class="tablewrap">
+  <table class="ledger">
+    <thead><tr><th scope="col"><span class="n">Feature</span></th><th scope="col">ChatGPT and other chatbots</th><th scope="col">NotebookLM</th><th scope="col">Anki</th><th scope="col" class="us">Claude Study Agent</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Answers from <i>your</i> materials, with citations</th><td>partly</td><td class="y">Yes</td><td class="n">No</td><td class="us y">Yes, page, slide or timestamp</td></tr>
+      <tr><th scope="row">Writes the questions for you</th><td class="y">Yes</td><td class="y">Yes</td><td>add-ons, shared decks</td><td class="us y">Yes, checked against the source</td></tr>
+      <tr><th scope="row">Spaced repetition</th><td class="n">No</td><td class="n">No</td><td class="y">Yes, per card (FSRS)</td><td class="us y">Yes, per topic</td></tr>
+      <tr><th scope="row">Remembers <i>why</i> you got it wrong</th><td class="n">No</td><td class="n">No</td><td class="n">No</td><td class="us y">Yes</td></tr>
+      <tr><th scope="row">Decides what to study today</th><td class="n">No</td><td class="n">No</td><td>due cards</td><td class="us y">Yes</td></tr>
+      <tr><th scope="row">Mock exams in your real exam format</th><td class="n">No</td><td class="n">No</td><td class="n">No</td><td class="us y">Yes</td></tr>
+      <tr><th scope="row">Lecture recordings</th><td>partly</td><td class="y">Yes</td><td class="n">No</td><td class="us y">Yes, transcribed locally</td></tr>
+      <tr><th scope="row">Free, with a phone app</th><td>partly</td><td class="y">Yes</td><td class="y">Yes (iOS app is paid)</td><td class="us n">No, needs Claude Code on a computer</td></tr>
+    </tbody>
   </table>
+  </div>
 </section>
 
-<section id="faq">
-  <h2>FAQ</h2>
-  <details open><summary>What is Claude Study Agent?</summary><p>An open-source AI tutor for university courses, built as a set of Claude Code skills. You put your lecture slides, PDFs and recordings in a folder; it converts them to searchable text, teaches you topic by topic with short tasks and citations, schedules reviews with spaced repetition, logs your mistakes and builds mock exams in your course's exam format.</p></details>
-  <details><summary>How is it different from NotebookLM, ChatGPT or Anki?</summary><p>NotebookLM is great for asking questions about your sources and generating quizzes, but each session starts fresh: it doesn't keep a review schedule, remember which ideas you keep getting wrong, or decide what you should study today. Anki is the best tool for memorising facts card by card, but you write or import the cards yourself, and it can't explain a lecture or test whether you understood it. Claude Study Agent runs the whole loop from your own files: it teaches one idea at a time, grades you, logs why you got something wrong, schedules topic reviews and builds mock exams in your real exam format. It works well alongside Anki: use it to understand, Anki to memorise.</p></details>
-  <details><summary>Do I need an API key? What does it cost?</summary><p>No API key. It runs on your existing Claude Pro or Max subscription through Claude Code. Conversion, OCR, transcription and semantic search are free, open-source and run on your own machine.</p></details>
-  <details><summary>Do my lecture files get uploaded anywhere?</summary><p>Your files stay on your computer. Conversion, OCR, transcription and the search index all run locally. Only the passages the tutor reads while teaching are sent to Claude, like any Claude Code session.</p></details>
-  <details><summary>Which file types and languages does it support?</summary><p>PDF (including scanned PDFs via OCR), PPTX, DOCX, XLSX, Markdown and text, plus video and audio (MP4, MOV, MKV, WEBM, M4A, MP3, WAV) and lecture links. Materials can be in any language Claude reads, and semantic search works across languages.</p></details>
-  <details><summary>Does it work on Windows?</summary><p>Yes, through WSL (Windows Subsystem for Linux). Native Windows is not supported.</p></details>
+<section class="rule" id="faq" aria-labelledby="h-faq">
+  <h2 id="h-faq">Questions</h2>
+  <div class="faq">
+    <details open><summary>What is Claude Study Agent?<svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>An open-source AI tutor for university courses, built as a set of Claude Code skills. You put your lecture slides, PDFs and recordings in a folder; it converts them to searchable text, teaches you topic by topic with short tasks, schedules reviews with spaced repetition, logs your mistakes and builds mock exams in your course's exam format.</p></details>
+    <details><summary>How is it different from NotebookLM, ChatGPT or Anki?<svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>NotebookLM is great for asking questions about your sources and generating quizzes, but each session starts fresh: it doesn't keep a review schedule, remember which ideas you keep getting wrong, or decide what you should study today. Anki is the best tool for memorising facts card by card, but you write or import the cards yourself, and it can't explain a lecture or test whether you understood it. Claude Study Agent runs the whole loop from your own files: it teaches one idea at a time, grades you, logs why you got something wrong, schedules topic reviews and builds mock exams in your real exam format.</p></details>
+    <details><summary>How is it different from other Claude Code tutor skills?<svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>Most Claude Code tutor skills turn a document into notes and quiz you on it. Claude Study Agent is built around a whole course and its exam. It handles several courses at once, each with its own exam date, deadlines and exam format, and plans each day around whichever test is closest. It transcribes lecture recordings locally, reads scanned PDFs with OCR, logs why each answer was wrong and re-tests it until it's fixed, and builds mock exams in your course's real format.</p></details>
+    <details><summary>Do I need an API key? What does it cost?<svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>No API key. It runs on your existing Claude Pro or Max subscription through Claude Code, and sessions count towards your normal plan limits. Every other part (conversion, OCR, transcription, semantic search) is free and open-source and runs on your machine.</p></details>
+    <details><summary>Do my lecture files get uploaded anywhere?<svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>Your files stay on your computer. Conversion, OCR, transcription and the search index all run locally. When the tutor teaches, the passages it reads are sent to Claude as part of the conversation, like any Claude Code session.</p></details>
+    <details><summary>Can I trust the questions and the grading?<svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>Before you see a quiz or mock exam, it answers each question again using only the cited page of your lecture, and drops questions where the answer doesn't match, more than one option fits, or the wording gives it away. When you dispute a grade, it re-checks the source and changes the grade only if the source supports you. Every question and explanation cites the page, slide or timestamp, so you can check it yourself.</p></details>
+    <details><summary>Which file types and languages does it support?<svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>PDF (including scanned PDFs via OCR), PPTX, DOCX, XLSX, Markdown and text, plus video and audio (MP4, MOV, MKV, WEBM, M4A, MP3, WAV) and lecture links. Materials can be in any language Claude reads, and semantic search works across languages.</p></details>
+    <details><summary>Does it work on Windows?<svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>Yes, through WSL (Windows Subsystem for Linux). Native Windows is not supported.</p></details>
+  </div>
 </section>
+
+<section class="rule close" aria-labelledby="h-close">
+  <span class="wordmark" aria-hidden="true">Claude Study Agent</span>
+  <h2 id="h-close" style="font-size:clamp(1.6rem,2.4vw,2rem)">Start with the course that has the closest exam</h2>
+  <p>Clone it, type <code>/setup</code>, drop in one lecture. No files yet? <code>/learn Example-Subject osmosis</code> uses the demo course.</p>
+  <div class="actions">
+    <a class="btn primary" href="https://github.com/dymchenkko/claude-study-agent"><svg class="ico" aria-hidden="true"><use href="#i-gh"/></svg>Get it on GitHub</a>
+    <a class="btn" href="https://github.com/dymchenkko/claude-study-agent#-quick-start">Read the quick start</a>
+  </div>
+</section>
+</main>
 
 <footer>
-  <p>Open source under the MIT license · <a href="https://github.com/dymchenkko/claude-study-agent">github.com/dymchenkko/claude-study-agent</a><br>
-  If this helped you study, a ⭐ helps other students find it.</p>
+  <div class="in">
+    <span>Claude Study Agent · open source under the MIT license · built for Claude Code</span>
+    <span>Last updated <time datetime="2026-12-14">14 December 2026</time> · <a href="https://github.com/dymchenkko/claude-study-agent">github.com/dymchenkko/claude-study-agent</a></span>
+  </div>
 </footer>
 
-</div>
+<script>
+document.querySelectorAll('[data-copy]').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var label = b.querySelector('span');
+    navigator.clipboard.writeText(b.dataset.copy).then(function () {
+      label.textContent = 'Copied';
+      setTimeout(function () { label.textContent = 'Copy'; }, 1600);
+    }, function () { label.textContent = 'Select it'; });
+  });
+});
+</script>
 </body>
 </html>
