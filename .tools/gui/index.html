@@ -470,6 +470,12 @@ h1, h2, h3 { font-weight: 600; letter-spacing: -.012em; }
 
 .head h2, .sec-head h3, .prompt h4, .focus h4 { font-family: var(--serif); font-weight: 600; }
 .cite { background: var(--hl); color: var(--hl-ink); font-family: var(--serif); font-style: italic; font-size: 14px; border-radius: 2px; }
+/* Today's plan steps aside once the chat starts; the header button brings it back */
+.today-card[hidden] { display: none; }
+.tutor header .plan-btn { display: inline-flex; align-items: center; gap: 6px; border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.tutor header .plan-btn[hidden] { display: none; }
+.tutor header .plan-btn:hover { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); filter: brightness(.97); }
+.tutor header .plan-btn .ico { width: 14px; height: 14px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 </style>
 </head>
 <body>
@@ -486,6 +492,7 @@ h1, h2, h3 { font-weight: 600; letter-spacing: -.012em; }
     <div class="tutor" id="tutor">
       <header><div><h3 id="tutorTitle">Tutor</h3><div class="muted" id="tutorSub">Your tutor · answers come from your lectures</div></div>
         <label class="topic-pick">Topic <select id="topicSel"></select></label>
+        <button class="newchat plan-btn" id="planBtn" type="button" aria-controls="todayPlan" aria-expanded="false" hidden></button>
         <button class="newchat" id="newChat" title="Start a fresh conversation">New chat</button></header>
       <div class="today today-card" id="todayPlan"></div>
       <div class="log" id="log"></div>
@@ -583,7 +590,7 @@ function renderToday() {
   if (!picks.length) {
     el.innerHTML = `<div class="tc-head"><h2>Nothing to plan today</h2></div>
       <p class="sub">No reviews are due and every topic is started. Add materials with <b>/ingest</b>, or ask the tutor anything.</p>${pausedNote}`;
-    return;
+    syncPlan(); return;
   }
   const head = !left.length ? 'Done for today'
     : rhythm.overdue ? `${rhythm.overdue} topic${rhythm.overdue === 1 ? ' is' : 's are'} overdue. ${left.length === 1 ? 'This one is' : `These ${left.length} are`} enough today.`
@@ -605,7 +612,22 @@ function renderToday() {
       </button>`).join('')}</div>
     ${left.length ? `<button class="btn primary" data-pick="${picks.indexOf(left[0])}">Start the ${left.length * 5} minutes</button>` : ''}
     ${pausedNote}`;
+  syncPlan();
 }
+
+// The plan shows in full until the chat starts; then it steps aside and the header button brings it back.
+function syncPlan() {
+  const el = document.getElementById('todayPlan'), btn = document.getElementById('planBtn');
+  const c = state.current ? chatFor(state.current) : null, chatting = !!c?.messages.length;
+  if (!chatting) state.planOpen = false;
+  el.hidden = chatting && !state.planOpen;
+  btn.hidden = !chatting;
+  const picks = state.list?.plan?.picks ?? [], left = picks.filter(p => !p.done).length;
+  btn.setAttribute('aria-expanded', String(!el.hidden));
+  btn.innerHTML = `<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="3" width="11" height="10.5" rx="1.5"/><path d="M2.5 6.5h11M5.5 1.5v3M10.5 1.5v3"/></svg>${
+    !el.hidden ? 'Hide plan' : !picks.length ? "Today's plan" : left ? `Today's plan · ${left} left` : "Today's plan · done"}`;
+}
+document.getElementById('planBtn').addEventListener('click', () => { state.planOpen = !state.planOpen; syncPlan(); });
 
 const inDays = d => d === 0 ? 'today' : d === 1 ? 'tomorrow' : d < 0 ? `${-d} days ago` : `in ${d} days`;
 // ---------- the current topic (Study) ----------
@@ -1164,6 +1186,7 @@ function answerNote(text, guess) {
 }
 
 function renderChat() {
+  syncPlan();
   const name = state.current, c = name ? chatFor(name) : null;
   const atBottom = logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight < 60;
   const welcome = `<div class="bubble tutor-msg">Press <b>Start</b> above for today's picks, choose a topic, or just ask.
@@ -1223,7 +1246,7 @@ async function send(text, shown) {
   // last few messages, so a new session (after a blocked reply, or when the old one grew too long) can pick up
   const recent = c.carry ?? c.messages.filter(m => m.role !== 'note' && m.text).slice(-4).map(m => ({ role: m.role, text: m.text }));
   c.messages.push(shown ? { role: 'me', text: shown.text, images: shown.images, guess: shown.guess } : { role: 'me', text }, reply);
-  c.running = true; renderChat();
+  c.running = true; state.planOpen = false; renderChat();
   const gen = c.gen = (c.gen ?? 0) + 1, abort = c.abort = new AbortController();
   const live = () => c.gen === gen;  // false once New chat has reset this conversation
   try {
