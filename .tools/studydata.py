@@ -140,8 +140,7 @@ def parse_syllabus(md):
     for r in table_rows(md, ["topic", "exam"]):
         if _col(r, "topic"):
             word = (_col(r, "exam").split() or [""])[0].lower().strip("*.,")
-            rows.append({"topic": _col(r, "topic"), "weight": WEIGHTS.get(word, 2),
-                         "source": source_key(_col(r, "source"))})
+            rows.append({"topic": _col(r, "topic"), "weight": WEIGHTS.get(word, 2)})
     return rows
 
 
@@ -170,31 +169,6 @@ def topic_weight(topic, syllabus):
     """Exam weight of a progress topic: high 3, med 2, low 1, blank or no match 2."""
     row = _syllabus_row(topic, syllabus)
     return row["weight"] if row else 2
-
-
-def topic_source(topic, syllabus):
-    """Short name of the lecture or file a topic comes from ("L1", "Lab3", "wyklad_2"), or ""."""
-    row = _syllabus_row(topic, syllabus)
-    return row.get("source", "") if row else ""
-
-
-_SRC_CUT = re.compile(r"\s+(?:p\.|pp\.|s\.|slides?\b|§|\(|\[)|[;,]")
-_SRC_CODE = re.compile(r"[A-Za-z]{1,5}\d{1,3}[a-z]?")
-
-
-def source_key(text):
-    """The lecture/file part of a syllabus Sources cell: "L1 (26 Sep) [00:33:00]" -> "L1",
-    "PRI Wykład 0.pdf p.3–6; …" -> "PRI Wykład 0", "`homework/hw-1/part 1.pdf` p.4" -> "part 1"."""
-    s = str(text or "").replace("`", "").strip()
-    if not s:
-        return ""
-    first = s.split()[0]
-    if _SRC_CODE.fullmatch(first):
-        return first
-    s = _SRC_CUT.split(s, 1)[0].strip()
-    s = s.rstrip("/").rsplit("/", 1)[-1]
-    s = re.sub(r"\.(pdf|pptx?|docx?|mp4|m4a|mp3|wav|md|txt|html?)$", "", s, flags=re.I)
-    return s.strip(" …")[:40]
 
 
 # ---------- fields in a subject's CLAUDE.md ----------
@@ -494,13 +468,6 @@ def unlogged(topics, events):
     return sum(1 for t in topics if t["last"] and newest.get(topic_key(t["topic"]), "") < t["last"])
 
 
-def freshness(days_since, interval):
-    """Estimated memory strength 0..1: 2^(-days / (4 x interval)). None when not started."""
-    if days_since is None or not interval:
-        return None
-    return 2 ** (-max(days_since, 0) / (4 * interval))
-
-
 # ---------- links.json ----------
 
 def parse_links(text, topics):
@@ -552,19 +519,3 @@ def parse_links(text, topics):
 def read_links(folder, topics):
     path = Path(folder) / "links.json"
     return parse_links(_read(path) if path.exists() else None, topics)
-
-
-def depths(n, edges):
-    """Prerequisite depth per topic: 0 for topics nothing points to, else 1 + the deepest prerequisite."""
-    pre = {}
-    for a, b in edges:
-        pre.setdefault(b, []).append(a)
-    memo = {}
-
-    def depth(i):
-        if i not in memo:
-            memo[i] = 0
-            memo[i] = 1 + max((depth(p) for p in pre.get(i, ())), default=-1)
-        return memo[i]
-
-    return [depth(i) for i in range(n)]

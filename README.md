@@ -44,7 +44,7 @@
 | **Exams** | Mock exams in your format | Quizzes and full mock exams that match your course's real exam, with a weak-spot report and revision plan. |
 | **Recordings** | Transcribes lectures locally | Video and audio become timestamped text with whisper.cpp, on your machine. Paste a lecture link and it downloads it. |
 | **Voice** | Talk to it, it talks back | Click the mic in `study gui` and just speak: it notices when you stop, writes it down and the tutor answers out loud, in Polish or English. All on your machine (whisper.cpp + local voices). |
-| **Dashboard** | A study notebook in your browser | `study gui`: chat with the tutor, today's 10-minute plan with focus mode for close tests, and the course brain map beside the chat. |
+| **Dashboard** | A study notebook in your browser | `study gui`: chat with the tutor, today's 10-minute plan with focus mode for close tests. |
 | **Search** | Finds things by meaning and exact words | Optional offline hybrid search (embeddings + BM25): a question in Polish finds the English slide, and an exact term or formula name still comes first. Scanned PDFs are read with OCR. |
 | **Daily brief** | Tells you where you stand | Opening Claude Code shows your reviews due, weakest topic and next deadline, in one short block. |
 | **Deadlines** | Knows what's at stake | List your tests, homework and labs with dates and points. A test within 14 days puts that course in focus: today's plan, reviews and mock questions all go to it, and the dashboard shows the points at stake. |
@@ -76,7 +76,6 @@ It also works for anyone who has to learn a pile of documents for a test: PhD qu
 - **Today:** about 10 minutes of picks across all subjects, the same list as `/today` and `study plan`.
 - **Focus:** a test or exam within 14 days (homework 7, lab 3) puts that subject in focus: it gets today's picks and the others wait.
 - **Voice:** click the mic once and talk. After a short pause it sends what you said; the tutor answers out loud and then listens again. Click the mic while it talks to cut in, or press Esc to stop. Speech recognition (whisper.cpp) and the voices (Gosia for Polish, Kristin for English) run on your machine; `study setup` installs them.
-- **Course brain:** a map of the subject's topics beside the chat, showing what each topic needs and unlocks and how fresh it is. Click a topic to work on it.
 - **Light on your plan limits:** the tutor here runs on Sonnet and loads only the study folder's own settings. `STUDY_TUTOR_MODEL=opus` changes the model.
 - **Optional:** with [Claude in Chrome](https://claude.com/chrome) the tutor can look at a course page in your browser. It never submits anything unless you ask.
 
@@ -150,7 +149,7 @@ Everything the tutor knows about you is plain Markdown that you can read and edi
     mistakes-archive.md   ← mistakes proven fixed; kept, never read whole
     patterns.md           ← the habits behind your mistakes, with the dates that show them
     events.jsonl          ← one line per graded activity: the timeline and "what moved"
-    links.json            ← which topic builds on which (course brain, plan order)
+    links.json            ← which topic builds on which (topic links, plan order)
     materials/            ← your originals (never modified)
     converted/            ← searchable text with page / slide / [timestamp] markers
     exams/                ← generated quizzes and mock exams
@@ -205,7 +204,7 @@ Measured on an M2 Pro with a real 24-file course (432 passages). Each search sta
 - **`/setup`:** downloads llama.cpp and the model once (~330 MB) and indexes existing subjects.
 - **`/ingest`:** embeds only new or changed files.
 - **Search:** the tutor calls `study search` in `/learn`, `/quiz`, `/exam`, `/review` and when you ask about a topic. It embeds your one question and returns the best passages with citations.
-- **Course map links:** `study links <Subject>` (or **Connect topics** in `study gui`) averages each topic's page embeddings, already in the index, and links every topic from its most similar earlier topics into `links.json`. No LLM: similar material is a hint, not proof, so delete links you disagree with. The daily plan (`study plan`, `/today`, the gui's Today card) uses them: a shaky topic whose prerequisite is weaker sends you to the prerequisite first ("Fix Gray code first: Karnaugh maps builds on it"), and the next new topic is one whose prerequisites are solid.
+- **Topic links:** `study links <Subject>` averages each topic's page embeddings, already in the index, and links every topic from its most similar earlier topics into `links.json`. No LLM: similar material is a hint, not proof, so delete links you disagree with. The daily plan (`study plan`, `/today`, the gui's Today card) uses them: a shaky topic whose prerequisite is weaker sends you to the prerequisite first ("Fix Gray code first: Karnaugh maps builds on it"), and the next new topic is one whose prerequisites are solid.
 - **Never:** for exact terms or formulas (those use exact-word search), for transcription (whisper.cpp), or for the teaching itself (Claude).
 
 **Upgrading from the PyTorch version:** run `study setup` once. Old indexes are rebuilt automatically on the first search, and `.tools/.venv` (~1 GB) plus the old model in `~/.cache/huggingface` (~1.5 GB) can be deleted.
@@ -221,9 +220,9 @@ Measured on an M2 Pro with a real 24-file course (432 passages). Each search sta
 ./.tools/study setup                       # install semantic search, the whisper model and the voices (or --mode auto|cpu|off)
 ./.tools/study new "Biology"
 ./.tools/study ingest "Biology"            # or: --url <video-link> for a recorded lecture
-./.tools/study links "Biology"             # suggest course-map links from the local model (--write saves them)
+./.tools/study links "Biology"             # suggest topic links from the local model (--write saves them)
 ./.tools/study draw "Biology" cell-cycle     # open a diagram in draw.io (--show prints its contents)
-./.tools/study gui                         # the dashboard: tutor chat, today's plan, course brain
+./.tools/study gui                         # the dashboard: tutor chat, today's plan
                                            # tutor runs on Sonnet to save your limit; STUDY_TUTOR_MODEL=opus (or empty = your default) to change
 ./.tools/study update                      # newest tools and skills (never touches your subjects)
 ./.tools/study plan                        # today's picks, the same list as the dashboard and /today
