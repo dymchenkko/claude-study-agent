@@ -2,6 +2,7 @@
 Run: python3 .tools/test_voice.py"""
 
 import io
+import re
 import tempfile
 import unittest
 import wave
@@ -53,6 +54,40 @@ class Speakable(unittest.TestCase):
     def test_nothing_left(self):
         self.assertEqual(voice.speakable("[[knew-or-guessed]]"), "")
         self.assertEqual(voice.speakable("(Lecture3.pdf p.12)"), "")
+
+
+class WhileWriting(unittest.TestCase):
+    """The reply is spoken while it is still being written, so it arrives in pieces cut anywhere."""
+
+    def said(self, pieces, **done):
+        events = [{"type": "text", "text": p} for p in pieces] + [{"type": "done", **done}]
+        return [voice.speakable(e["text"], "en") for e in voice.with_speech(events) if e["type"] == "say"]
+
+    def test_a_citation_is_never_read_aloud_wherever_the_reply_pauses(self):
+        replies = [
+            "Gates are simple (Lecture3.pdf p. 12). Next one.",
+            "Gray code changes one bit. (Wykład2.mp4 [00:14:30], slajd 4. ) What is next?",
+            "See it here: [the page. Really](http://x.y/a). Then go on.",
+            "Compare:\n\n| Gate | Why |\n|---|---|\n| NAND | Universal. Yes: done. |\n| OR | No. Never. |\n\nWhich one?",
+            "Two steps:\n1. Find groups.\n2. Read them off.\n\nReady?",
+            "Run:\n```\nprint(1). Then: (\n\nx\n```\nWhat prints? And $$a. b: c$$ holds. Good.",
+        ]
+        for reply in replies:
+            whole = re.findall(r"\w+", voice.speakable(reply, "en"))
+            splits = [[reply[:i], reply[i:]] for i in range(len(reply) + 1)] + [list(reply)]
+            for pieces in splits:
+                with self.subTest(pieces=pieces):
+                    self.assertEqual(re.findall(r"\w+", " ".join(self.said(pieces))), whole)
+
+    def test_starts_before_the_reply_is_finished(self):
+        events = voice.with_speech(iter([{"type": "text", "text": "First one. Second"}, {"type": "done"}]))
+        self.assertEqual([next(events)["type"], next(events)], ["text", {"type": "say", "text": "First one."}])
+
+    def test_a_bracket_left_open_does_not_silence_the_rest(self):
+        self.assertEqual(self.said(["Oops (no end. Still here.\n\nNext part. More"])[0], "Oops (no end. Still here. Next part.")
+
+    def test_stopped_reply_says_nothing_more(self):
+        self.assertEqual(self.said(["Half a sent"], stopped=True), [])
 
 
 class Language(unittest.TestCase):

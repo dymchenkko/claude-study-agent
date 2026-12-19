@@ -757,7 +757,8 @@ async function send(text, shown) {
         else if (ev.type === 'session') { c.sessionId = ev.sessionId; delete c.carry; }
         else if (ev.type === 'fresh') reply.fresh = true;
         else if (ev.type === 'blocked') reply.blocked = true;
-        else if (ev.type === 'text') { reply.text += ev.text; speechFeed(reply.text); }
+        else if (ev.type === 'text') reply.text += ev.text;
+        else if (ev.type === 'say') speechSay(ev.text);
         else if (ev.type === 'tool') reply.tools.push(ev.label);
         else if (ev.type === 'error') reply.error = ev.message;
         else if (ev.type === 'done') { if (ev.sessionId) c.sessionId = ev.sessionId; if (ev.stopped) reply.stopped = true; }
@@ -770,7 +771,7 @@ async function send(text, shown) {
   } finally {
     delete reply.tools;
     if (!live()) return;  // New chat already reset this conversation
-    speechFeed(reply.text, true);
+    speech.on = false;  // nothing more to say; what is queued still plays
     c.running = false; c.runId = null; c.abort = null;
     saveChat(name);
     convoResume();  // nothing (left) to say: listen again
@@ -860,32 +861,21 @@ const IDLE_RESTART_MS = 20000; // a long silence is thrown away so the recording
 // phase: off | listening (waiting for you) | hearing (you are talking) | writing (whisper) | waiting (the tutor's turn)
 const convo = { on: false, name: null, phase: 'off', stream: null, ctx: null, analyser: null, buf: null, timer: null,
   rec: null, recStart: 0, speechMs: 0, quietMs: 0, noise: 0.004, warmed: false };
-const speech = { on: false, gen: 0, loop: null, said: 0, queue: [], playing: null, lang: null, context: '' };
+const speech = { on: false, gen: 0, loop: null, queue: [], playing: null, lang: null, context: '' };
 const talking = () => speech.loop !== null && speech.loop === speech.gen;
 
 function speechStart(context = '') {  // context: what you said, so the reply's voice matches your language
-  speech.gen++; speech.queue = []; speech.said = 0; speech.playing?.pause();
+  speech.gen++; speech.queue = []; speech.playing?.pause();
   speech.lang = null; speech.context = context;
   speech.on = !!state.list?.voice?.speak;
 }
 function speechStop() {
   speech.gen++; speech.queue = []; speech.on = false; speech.playing?.pause(); renderMic();
 }
-// Called with the whole reply so far: whole sentences go to the queue, the unfinished end waits (all of it
-// once the reply is final). Never cuts inside a code block or a formula.
-function speechFeed(text, final) {
+// The server decides which part of the reply is ready to be said (voice.py with_speech); the page only plays it.
+function speechSay(text) {
   if (!speech.on) return;
-  let rest = text.slice(speech.said);
-  if (!final) {
-    let cut = -1, m; const re = /[.!?…:](?=\s)|\n\s*\n/g;
-    while ((m = re.exec(rest))) cut = m.index + m[0].length;
-    if (cut < 0) return;
-    rest = rest.slice(0, cut);
-    if ((rest.match(/```/g) || []).length % 2 || (rest.match(/\$\$/g) || []).length % 2) return;
-  }
-  speech.said += rest.length;
-  if (final) speech.on = false;
-  if (rest.trim()) { speech.queue.push(rest); if (!talking()) speechLoop(speech.loop = speech.gen); }
+  speech.queue.push(text); if (!talking()) speechLoop(speech.loop = speech.gen);
 }
 // The first sentence decides the voice (with what you said as context); the rest of the reply keeps it.
 const speakFetch = text => fetch(`/api/speak?t=${encodeURIComponent(token)}`, { method: 'POST',

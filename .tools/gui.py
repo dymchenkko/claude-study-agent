@@ -491,7 +491,8 @@ def make_handler(root, token):
             if fresh:
                 session_id = None
             sent = prompt if session_id else handover(body.get("recent")) + prompt
-            run = adapter.start(sent, subject, session_id, voice=bool(body.get("voice")))
+            aloud = bool(body.get("voice"))
+            run = adapter.start(sent, subject, session_id, voice=aloud)
             with lock:
                 runs[run_id] = run
             self.send_response(200)
@@ -503,7 +504,7 @@ def make_handler(root, token):
                 self._event({"type": "start", "runId": run_id})
                 if fresh:
                     self._event({"type": "fresh"})
-                for ev in run.events():
+                for ev in voice.with_speech(run.events()) if aloud else run.events():
                     if ev["type"] == "done":
                         reply = ev.get("text", "")
                     self._event(ev)
