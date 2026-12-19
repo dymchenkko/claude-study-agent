@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 
 import mistakes as mk
+import studytable
 
 TODAY = "2026-12-10"
 OLD_HEAD = ("# X — Mistake log\n\nIntro.\n\n| Date | Topic | Question (short) | My answer | Why it was wrong | Source | Fixed? |\n"
@@ -129,6 +130,38 @@ class Files(unittest.TestCase):
         _, _, again, _ = mk.read(self.folder / "mistakes.md")
         self.assertEqual(len(again[0]), len(mk.COLUMNS))
         self.assertEqual(again[0]["Fixed?"], "")
+        self.assertEqual(again[0]["My answer"], "a | b")
+
+    def write_new(self, *lines):
+        text = studytable.line(mk.COLUMNS) + "\n|" + "---|" * len(mk.COLUMNS) + "\n" + "".join(l + "\n" for l in lines)
+        (self.folder / "mistakes.md").write_text(text, encoding="utf-8")
+
+    PROVEN = "| 2026-10-01 | Venn | | q | a | w | src | 2026-10-05, 2026-10-12 | | |"
+
+    def test_tidy_keeps_every_cell_of_a_row_with_escaped_pipes(self):
+        self.write_new(r"| 2026-12-01 | Bayes | P1 | P(A\|B)? | P(B\|A) | swapped | L3.pdf p.4 | 2026-12-05 | 1 | |", self.PROVEN)
+        self.assertEqual(mk.tidy(self.folder, TODAY, apply=True)["archived"], 1)
+        r = mk.read(self.folder / "mistakes.md")[2][0]
+        self.assertEqual((r["Question (short)"], r["My answer"], r["Why it was wrong"], r["Checks"], r["Came back"]),
+                         ("P(A|B)?", "P(B|A)", "swapped", "2026-12-05", "1"))
+
+    def test_tidy_keeps_an_unclear_row_word_for_word(self):
+        bad = "| 2026-12-01 | Bayes | P1 | P(A|B)? | x | swapped | L3.pdf p.4 | 2026-12-05 | 1 | |"
+        self.write_new(bad, self.PROVEN)
+        self.assertEqual(mk.tidy(self.folder, TODAY, apply=True)["archived"], 1)
+        self.assertIn(bad + "\n", (self.folder / "mistakes.md").read_text(encoding="utf-8"))
+
+    def test_unclear_row_stops_a_change_of_columns_and_nothing_is_written(self):
+        self.write_old(("2026-11-01", "Gray code", "✅"), ("2026-11-01", "a|b|c", ""))
+        before = (self.folder / "mistakes.md").read_text(encoding="utf-8")
+        self.assertIn("mistakes.md, line", mk.tidy(self.folder, TODAY, apply=True, legacy="archive")["error"])
+        self.assertEqual((self.folder / "mistakes.md").read_text(encoding="utf-8"), before)
+        self.assertFalse((self.folder / mk.ARCHIVE).exists())
+
+    def test_a_row_without_a_topic_is_not_dropped(self):
+        self.write_new("| 2026-12-01 | | | q | a | only a reason | s | | | |", self.PROVEN)
+        mk.tidy(self.folder, TODAY, apply=True)
+        self.assertIn("only a reason", (self.folder / "mistakes.md").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

@@ -68,7 +68,8 @@ def subject_state(root, name, today):
         t["started"] = t["level"] > 0 or bool(t["last"])
     return {"name": name, "exam": sd.parse_exam(claude, today), "reviews": reviews,
             "diagrams": sd.has_diagrams(claude), "lastSession": sd.last_session(folder), "topics": topics,
-            "deadlines": sd.parse_deadlines(sd._read(folder / "deadlines.md"), today)}
+            "deadlines": sd.parse_deadlines(sd._read(folder / "deadlines.md"), today),
+            "unclear": sd.unclear_rows(folder)}
 
 
 def focus(states):
@@ -144,7 +145,7 @@ def brief(states):
     paused = [s["name"] for s in states if s["reviews"]["paused"]]
     if paused and lines:
         lines.append("Paused: " + ", ".join(paused))
-    return lines
+    return lines + [f"⚠ {w}" for s in states for w in s.get("unclear", ())]
 
 
 def score(t, urg):

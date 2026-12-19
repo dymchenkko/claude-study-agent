@@ -44,6 +44,7 @@ def subject_detail(root, name, today):
     syllabus = sd.parse_syllabus(sd._read(folder / "syllabus.md"))
     events, bad = sd.read_events(folder)
     _, warnings = sd.read_links(folder, topics)
+    warnings += sd.unclear_rows(folder)
     slipping = sd.slips(events)
     if bad:
         warnings.append(f"{bad} line(s) in events.jsonl could not be read and were skipped")

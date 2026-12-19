@@ -620,6 +620,8 @@ def run_tidy(a):
               + (" (converted to the new columns)" if r["migrated"] else ""))
         for m in r["moved"] if a.verbose else []:
             print(f"   → {m}")
+        for w in studydata.unclear_rows(folder) if not a.quiet else []:
+            print(f"   ⚠ {w}")
         for t in r["leeches"]:
             print(f"   ⚠ came back 3+ times, teach it another way: {t}")
         if a.apply and (folder / patterns.FILE).exists():
@@ -672,10 +674,16 @@ def run_patterns(a):
             patterns.tried(folder, pid, what, date.today().isoformat())
         except KeyError:
             sys.exit(f"No pattern {pid} in {patterns.FILE}.")
+        except ValueError as e:
+            sys.exit(str(e))
         print(f"{pid}: noted. It gets ✓ when the next answer on this habit is right, ✗ when it is wrong.")
         return
     if a.new:
-        print(f"{patterns.add(folder, a.new)} added. Put it in the mistake's Pattern column, then run study patterns {folder.name}.")
+        try:
+            pid = patterns.add(folder, a.new)
+        except ValueError as e:
+            sys.exit(str(e))
+        print(f"{pid} added. Put it in the mistake's Pattern column, then run study patterns {folder.name}.")
         return
     if a.match:
         found, how = patterns.candidates(folder, a.match, a.k, patterns.embedder())
@@ -732,6 +740,8 @@ def run_plan(a):
         print(f"{'✓' if p['done'] else i}. {p['subject']} · {p['topic']} ({p['kind']}) · {p['reason']}")
     if plan["picks"]:
         print(f"~{5 * len(todo)} min left" if todo else "All picks done today.")
+    for w in [w for s in states for w in s["unclear"]]:
+        print(f"⚠ {w}")
 
 
 def run_brief(a):

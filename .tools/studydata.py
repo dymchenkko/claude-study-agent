@@ -10,6 +10,8 @@ import re
 from datetime import date, datetime
 from pathlib import Path
 
+import studytable
+
 DATE = re.compile(r"\b(\d{4}-\d{2}-\d{2})\b")
 SKIP_DIRS = {"_template", ".tools", ".claude", ".git"}
 KINDS = ("lesson", "recall", "quiz", "exam", "drawing", "import")
@@ -70,26 +72,29 @@ def same_topic(a, b):
 
 def table_rows(md, need):
     """Rows of the first markdown table whose header has every `need` column (prefix match),
-    as dicts keyed by the lower-cased header."""
-    lines = [l.strip() for l in md.splitlines()]
-    for i, line in enumerate(lines[:-1]):
-        if not line.startswith("|"):
-            continue
-        head = [c.lower() for c in _cells(line)]
-        if not all(any(h.startswith(n) for h in head) for n in need):
-            continue
-        rows = []
-        for row_line in lines[i + 2:]:
-            if not row_line.startswith("|"):
-                break
-            row = _cells(row_line)
-            rows.append({h: (row[k] if k < len(row) else "") for k, h in enumerate(head)})
-        return rows
-    return []
+    as dicts keyed by the lower-cased header. Unclear rows are left out (see studytable)."""
+    table = studytable.find(md, studytable.has(*need))
+    return table.records(lower=True) if table else []
 
 
-def _cells(line):
-    return [c.strip() for c in line.strip().strip("|").split("|")]
+# file -> what its table's columns must satisfy
+TABLES = {
+    "progress.md": studytable.has("topic", "level", "next review"),
+    "mistakes.md": studytable.has("topic", "fixed"),
+    "mistakes-archive.md": studytable.has("topic", "fixed"),
+    "patterns.md": studytable.has("id", "pattern"),
+    "deadlines.md": studytable.has("item", "date"),
+    "syllabus.md": lambda head: _is_topic_table(head),
+}
+
+
+def unclear_rows(folder):
+    """One warning per table row that can't be read for sure, so is skipped."""
+    folder = Path(folder)
+    return [f"{folder.name}/{name} line {r.number} is skipped: it has more cells than columns. "
+            "Write a | inside a cell as \\|"
+            for name, wanted in TABLES.items()
+            for t in studytable.find_all(_read(folder / name), wanted) for r in t.unclear]
 
 
 def _col(rec, prefix):
@@ -135,30 +140,27 @@ def parse_mistakes(md):
     return out
 
 
+def _is_topic_table(head):
+    return studytable.has("source")(head) or studytable.has("topic", "exam")(head)
+
+
 def syllabus_rows(md):
     """Rows of EVERY topic table (a syllabus may split lectures and labs into two), as
     {"id", "topic", "sources", "exam"}; sources is None when the table has no such column. A topic table has
     a Sources column, or a Topic and an Exam one. The topic column can have any name ("Scenariusz / temat"):
     without a "Topic" it is the first that isn't #, Sources or Exam."""
-    rows, lines = [], [l.strip() for l in md.splitlines()]
-    i = 0
-    while i < len(lines) - 1:
-        head = [c.lower() for c in _cells(lines[i])] if lines[i].startswith("|") else []
+    rows = []
+    for table in studytable.find_all(md, _is_topic_table):
+        head = [h.lower() for h in table.head]
         col = {n: next((k for k, h in enumerate(head) if h.startswith(n)), None) for n in ("source", "topic", "exam")}
-        if col["source"] is None and (col["topic"] is None or col["exam"] is None):
-            i += 1
-            continue
         num = next((k for k, h in enumerate(head) if h in ("#", "id", "nr", "no")), None)
         name = col["topic"] if col["topic"] is not None else next(
             (k for k, h in enumerate(head) if k not in (col["source"], num) and not h.startswith("exam")), None)
-        i += 2
-        while i < len(lines) and lines[i].startswith("|"):
-            cells = _cells(lines[i])
-            get = lambda k: cells[k] if k is not None and k < len(cells) else ""  # noqa: E731
+        for row in table.rows:
+            get = lambda k: row.values[k] if k is not None else ""  # noqa: E731
             if get(name):
                 rows.append({"id": get(num), "topic": get(name), "exam": get(col["exam"]),
                              "sources": None if col["source"] is None else get(col["source"])})
-            i += 1
     return rows
 
 
@@ -293,29 +295,21 @@ def set_deadline_date(md, item, value):
     """Set the Date cell of the row whose Item is `item` (exact, case-insensitive). Raises KeyError."""
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value or "") or not _valid_date(value):
         raise ValueError("date must be YYYY-MM-DD")
-    lines = md.split("\n")
-    head = None
-    for i, line in enumerate(lines):
-        if not line.strip().startswith("|"):
-            head = None
-            continue
-        cells = _cells(line.strip())
-        if head is None:
-            low = [c.lower() for c in cells]
-            if any(c.startswith("item") for c in low) and any(c.startswith("date") for c in low):
-                head = low
-            continue
-        if set("".join(cells)) <= set("-: "):
-            continue
-        row = dict(zip(head, cells))
-        name = next((v for h, v in row.items() if h.startswith("item")), "")
-        if name.strip().casefold() == item.strip().casefold():
-            col = next(k for k, h in enumerate(head) if h.startswith("date"))
-            cells += [""] * (len(head) - len(cells))
-            cells[col] = value
-            indent = line[:len(line) - len(line.lstrip())]
-            lines[i] = indent + "| " + " | ".join(cells) + " |"
-            return "\n".join(lines)
+    for table in studytable.find_all(md, TABLES["deadlines.md"]):
+        head = [h.lower() for h in table.head]
+        name, day = (next(k for k, h in enumerate(head) if h.startswith(p)) for p in ("item", "date"))
+        for row in table.rows:
+            if row.values[name].casefold() == item.strip().casefold():
+                lines = md.splitlines(keepends=True)
+                old = lines[row.number - 1]
+                cells = row.values[:day] + [value] + row.values[day + 1:]
+                indent = old[:len(old) - len(old.lstrip())]
+                lines[row.number - 1] = indent + studytable.line(cells) + old[len(old.rstrip("\r\n")):]
+                return "".join(lines)
+        for row in table.unclear:
+            if item.strip().casefold() in studytable.cells(row.raw)[name].casefold():
+                raise ValueError(f"deadlines.md, line {row.number}: this row has more cells than columns. "
+                                 "Write a | inside a cell as \\|")
     raise KeyError(item)
 
 

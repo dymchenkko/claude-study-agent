@@ -60,6 +60,8 @@ entry, the Diagrams rules below apply.
 ## Memory — always update before the session ends (or every ~10 exchanges)
 - `progress.md`: for each topic touched set Level, Last studied (today), Interval and Next review
   using the ladder 1 → 3 → 7 → 16 → 35 days (correct recall → next step; miss → 1 day). Add new topics as rows.
+- **A `|` inside a table cell** (formulas, shell pipes) is written `\|` in every study file: a bare one starts a new
+  column. If a command warns that a row is skipped, fix that row.
 - **Mistake memory** (how and why: `~/Study/mistake-memory/README.md`). `mistakes.md` holds mistakes still being
   worked on, `mistakes-archive.md` the ones proven fixed (plain storage: never read it), and `patterns.md`
   the habits behind them: one root cause per row (P1, P2, …), its state (active · came back · holding N✓ ·

@@ -24,6 +24,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / ".tools"))
 import studydata as sd  # noqa: E402
+import studytable  # noqa: E402
 
 COLUMNS = ["Date", "Topic", "Pattern", "Question (short)", "My answer", "Why it was wrong", "Source",
            "Checks", "Came back", "Fixed?"]
@@ -38,26 +39,8 @@ WORD = re.compile(r"\w{4,}")
 
 # ---------- one table, kept as text around it ----------
 
-def split(md):
-    """(text before the table, header cells, row dicts keyed by header, text after the table).
-    The table is the first one with a Topic and a Fixed column; (md, None, [], '') when there is none."""
-    lines = md.splitlines(keepends=True)
-    for i, line in enumerate(lines[:-1]):
-        s = line.strip()
-        if not s.startswith("|"):
-            continue
-        head = sd._cells(s)
-        low = [h.lower() for h in head]
-        if not (any(h.startswith("topic") for h in low) and any(h.startswith("fixed") for h in low)):
-            continue
-        j = i + 2
-        rows = []
-        while j < len(lines) and lines[j].strip().startswith("|"):
-            cells = sd._cells(lines[j].strip())
-            rows.append({h: (cells[k] if k < len(cells) else "") for k, h in enumerate(head)})
-            j += 1
-        return "".join(lines[:i]), head, rows, "".join(lines[j:])
-    return md, None, [], ""
+def table(path):
+    return studytable.find(sd._read(path), studytable.has("topic", "fixed"))
 
 
 def get(row, prefix):
@@ -67,13 +50,6 @@ def get(row, prefix):
 def normalize(row):
     """A row in the current columns. Old rows (no Checks / Came back) keep their text; see migrate."""
     return {c: get(row, c.lower().split(" (")[0].rstrip("?")) for c in COLUMNS}
-
-
-def render(rows):
-    out = "| " + " | ".join(COLUMNS) + " |\n|" + "|".join("---" for _ in COLUMNS) + "|\n"
-    for r in rows:
-        out += "| " + " | ".join(str(r.get(c, "")).replace("|", "/").replace("\n", " ") for c in COLUMNS) + " |\n"
-    return out
 
 
 # ---------- the rules ----------
@@ -128,8 +104,12 @@ def migrate(row, legacy):
 # ---------- files ----------
 
 def read(path):
-    pre, head, rows, post = split(sd._read(path))
-    return pre, head, [normalize(r) for r in rows if get(r, "topic")], post
+    """(text before the table, header cells, rows in the current columns, text after the table);
+    (all the text, None, [], '') when there is no table. Unclear rows are left out; write keeps them."""
+    t = table(path)
+    if not t:
+        return sd._read(path), None, [], ""
+    return t.before, t.head, [normalize(r) for r in t.records() if any(r.values())], t.after
 
 
 def is_old(head):
@@ -137,10 +117,14 @@ def is_old(head):
 
 
 def write(path, pre, rows, post, keep_backup=True):
+    """Replace the table. Rows that can't be read for sure are kept as they are (ValueError, with nothing
+    written, when the columns would change under them)."""
     path = Path(path)
+    old = table(path)
+    studytable.check(old, COLUMNS, path.name)
     if keep_backup and path.exists():
         path.with_name(path.name + ".bak").write_text(path.read_text(encoding="utf-8"), encoding="utf-8")
-    path.write_text(pre + render(rows) + post, encoding="utf-8")
+    path.write_text(pre + studytable.render(COLUMNS, rows, old) + post, encoding="utf-8")
 
 
 def tidy(folder, today, apply=False, legacy=None):
@@ -157,6 +141,11 @@ def tidy(folder, today, apply=False, legacy=None):
         return {"subject": folder.name, "error": "old format: run with --legacy archive or --legacy recheck"}
     if old:
         rows = [migrate(r, legacy) for r in rows]
+    try:  # before anything is written: both files must be safe to rewrite
+        for path in (active_path, archive_path):
+            studytable.check(table(path), COLUMNS, path.name)
+    except ValueError as e:
+        return {"subject": folder.name, "error": str(e)}
     keep, move, changed = [], [], old or missing
     for r in rows:
         legacy_fixed = r.pop("_legacy_fixed", False)
@@ -208,6 +197,8 @@ def restore(folder, n, today):
     pre, head, rows, post = read(folder / "mistakes.md")
     if head is not None and is_old(head):
         raise ValueError("mistakes.md is in the old format: run study tidy first")
+    studytable.check(table(folder / "mistakes.md"), COLUMNS, "mistakes.md")  # both, before either is written
+    studytable.check(table(folder / ARCHIVE), COLUMNS, ARCHIVE)
     write(folder / "mistakes.md", pre, rows + [row], post)
     write(folder / ARCHIVE, apre, arows, apost)
     return row

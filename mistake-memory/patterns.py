@@ -32,6 +32,7 @@ import mistakes as mk
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / ".tools"))
 import studydata as sd  # noqa: E402
+import studytable  # noqa: E402
 
 FILE = "patterns.md"
 COLUMNS = ["ID", "Pattern", "State", "Seen", "Mistakes", "What worked"]
@@ -50,31 +51,31 @@ TOP = 0.90  # suggest: a pair must score in the top 10% of this subject's pairs
 
 # ---------- the file ----------
 
+def table(folder):
+    return studytable.find(sd._read(Path(folder) / FILE), lambda h: "id" in h and studytable.has("pattern")(h))
+
+
 def read(folder):
     """(text before the table, pattern rows, text after). A missing file is an empty table."""
     path = Path(folder) / FILE
     if not path.exists():
         return HEAD.format(name=Path(folder).name), [], ""
-    lines = sd._read(path).splitlines(keepends=True)
-    for i, line in enumerate(lines[:-1]):
-        head = [h.lower() for h in sd._cells(line.strip())] if line.strip().startswith("|") else []
-        if "id" in head and any(h.startswith("pattern") for h in head):
-            rows, j = [], i + 2
-            while j < len(lines) and lines[j].strip().startswith("|"):
-                cells = sd._cells(lines[j].strip())
-                rec = {h: (cells[k] if k < len(cells) else "") for k, h in enumerate(head)}
-                if ID.fullmatch(rec.get("id", "").strip()):
-                    rows.append({c: next((v for h, v in rec.items() if h.startswith(c.lower())), "") for c in COLUMNS})
-                j += 1
-            return "".join(lines[:i]), rows, "".join(lines[j:])
-    return sd._read(path).rstrip() + "\n\n", [], ""
+    t = table(folder)
+    if not t:
+        return sd._read(path).rstrip() + "\n\n", [], ""
+    rows = [{c: next((v for h, v in rec.items() if h.startswith(c.lower())), "") for c in COLUMNS}
+            for rec in t.records(lower=True) if ID.fullmatch(rec.get("id", ""))]
+    return t.before, rows, t.after
 
 
 def write(folder, pre, rows, post):
-    out = "| " + " | ".join(COLUMNS) + " |\n|" + "|".join("---" for _ in COLUMNS) + "|\n"
-    for r in rows:
-        out += "| " + " | ".join(str(r.get(c, "")).replace("|", "/").replace("\n", " ") for c in COLUMNS) + " |\n"
-    (Path(folder) / FILE).write_text(pre + out + post, encoding="utf-8")
+    old = table(folder)
+    studytable.check(old, COLUMNS, FILE)
+    # rows whose ID isn't P1, P2, … are no patterns to count, but somebody wrote them: keep them
+    other = [{c: next((v for h, v in rec.items() if h.startswith(c.lower())), "") for c in COLUMNS}
+             for rec in (old.records(lower=True) if old else []) if not ID.fullmatch(rec["id"]) and any(rec.values())]
+    text = pre + studytable.render(COLUMNS, rows + other, old) + post
+    (Path(folder) / FILE).write_text(text, encoding="utf-8")
 
 
 def mistake_rows(folder):
@@ -150,7 +151,10 @@ def refresh(folder):
                   "What worked": marks(p.get("What worked", ""), e)})
     unknown = sorted(set(found) - {p["ID"].strip() for p in rows}, key=lambda x: int(x[1:]))
     if (Path(folder) / FILE).exists():
-        write(folder, pre, rows, post)
+        try:
+            write(folder, pre, rows, post)
+        except ValueError:
+            pass  # an unclear row blocks the rewrite: the counts are still right, and brief names the row
     return rows, unknown
 
 
@@ -189,6 +193,7 @@ def brief(folder):
         for r in loose:
             checks = f" · checks {r['Checks']}" if r.get("Checks", "").strip() else ""
             lines.append(f"  {r['Date']} · {r['Topic']} · {r['Why it was wrong']}{checks}")
+    lines += [f"⚠ {w}" for w in sd.unclear_rows(folder)]
     lines += [f"⚠ {pid} is used in mistakes.md but missing from {FILE}" for pid in unknown]
     return lines
 
