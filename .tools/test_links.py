@@ -9,6 +9,7 @@ import unittest
 from pathlib import Path
 
 import links
+import studydata as sd
 
 HEAD = "| Topic | Level | Last studied | Next review | Interval (d) | Notes |\n|---|---|---|---|---|---|\n"
 
@@ -51,13 +52,13 @@ class FakeEngine:
 
 class Syllabus(unittest.TestCase):
     def test_reads_every_table_with_sources(self):
-        rows = links.syllabus_rows(SYLLABUS)
+        rows = sd.syllabus_rows(SYLLABUS)
         self.assertEqual([r["id"] for r in rows], ["W1", "W2", "L1", "L2"])
         self.assertEqual(rows[2]["topic"], "Linux basics")  # "Scenario" column counts as the topic
         self.assertEqual(rows[1]["sources"], "wyklad_1 p.23–24, 26")
 
     def test_match_by_id_then_words_then_position(self):
-        rows = links.syllabus_rows(SYLLABUS)
+        rows = sd.syllabus_rows(SYLLABUS)
         topics = [{"topic": t} for t in ["L1 Linux", "Security models", "W1 CIA", "something else"]]
         self.assertEqual(links.match_rows(topics, rows), {0: 2, 1: 1, 2: 0, 3: 3})  # last: same length
         self.assertNotIn(3, links.match_rows(topics[:3] + [{"topic": "zzz"}, {"topic": "q"}], rows))
