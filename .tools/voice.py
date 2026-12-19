@@ -252,6 +252,50 @@ def speakable(text, lang=None):
     return t if t.strip(" .") else ""
 
 
+_MARK = re.compile(r"```|\$\$|\n[ \t]*\n|[()\[\]]|[.!?…:](?=\s)")
+
+
+def _ready(text):
+    """How much of a half-written reply can be said now: up to its last finished sentence that is not inside
+    a bracket (a citation like "(Lecture3.pdf p. 12)"), a table row, a code block or a formula."""
+    cut, depth, inside = 0, 0, None
+    for m in _MARK.finditer(text):
+        mark = m.group()
+        if inside:
+            if mark == inside:
+                inside = None
+        elif mark in ("```", "$$"):
+            inside = mark
+        elif mark in "([":
+            depth += 1
+        elif mark in ")]":
+            depth = max(0, depth - 1)
+        elif mark[0] == "\n":  # a new paragraph: a bracket still open by now was a typo, not a citation
+            cut, depth = m.end(), 0
+        elif not depth:
+            line = text[text.rfind("\n", 0, m.start()) + 1:m.start()].strip()
+            if not line.startswith("|") and not (mark == "." and line.isdigit()):  # "1." only numbers a list item
+                cut = m.end()
+    return cut
+
+
+def with_speech(events):
+    """The events of a tutor run, plus {"type": "say", "text"} as soon as more of the reply is ready to be spoken."""
+    waiting = ""
+    for ev in events:
+        if ev["type"] == "done":
+            if waiting.strip() and not ev.get("stopped"):
+                yield {"type": "say", "text": waiting}
+            waiting = ""
+        yield ev
+        if ev["type"] == "text":
+            waiting += ev["text"]
+            cut = _ready(waiting)
+            if waiting[:cut].strip():
+                yield {"type": "say", "text": waiting[:cut]}
+                waiting = waiting[cut:]
+
+
 # ---------- text to speech ----------
 
 def tts_library(tts_dir=TTS_DIR):
