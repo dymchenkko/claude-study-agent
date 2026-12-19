@@ -31,7 +31,6 @@ from studydata import (days_between, parse_exam, parse_mistakes, parse_progress,
 
 PAGE = Path(__file__).resolve().parent / "gui" / "index.html"
 RHYTHM_DAYS = 42
-REPLAY_MIN_STARTED = 5
 
 
 # ---------- reading the study files (pure functions, no agent) ----------
@@ -44,29 +43,14 @@ def subject_detail(root, name, today):
     mistakes = parse_mistakes(sd._read(folder / "mistakes.md"))
     syllabus = sd.parse_syllabus(sd._read(folder / "syllabus.md"))
     events, bad = sd.read_events(folder)
-    links, warnings = sd.read_links(folder, topics)
+    _, warnings = sd.read_links(folder, topics)
     slipping = sd.slips(events)
     if bad:
         warnings.append(f"{bad} line(s) in events.jsonl could not be read and were skipped")
-    index = {sd.topic_key(t["topic"]): i for i, t in enumerate(topics)}
-    unmatched = 0
-    replay = []
-    for e in events:
-        i = index.get(sd.topic_key(e["topic"]))
-        if i is None:
-            unmatched += 1
-            continue
-        replay.append({"day": e["ts"][:10], "i": i, "level": e.get("level_after"),
-                       "interval": e.get("interval_after"), "kind": e["kind"]})
-    if unmatched:
-        warnings.append(f"{unmatched} event(s) name a topic that is not in progress.md and are left off the map")
     for t in topics:
         t["slip"] = sd.topic_key(t["topic"]) in slipping
         t["weight"] = sd.topic_weight(t["topic"], syllabus)
-        t["source"] = sd.topic_source(t["topic"], syllabus)
-        t["fresh"] = sd.freshness(days_between(t["last"], today) if t["last"] else None, t["interval"])
     last = sd.last_session(folder)
-    started = sum(1 for t in topics if t["level"] > 0 or t["last"])
     return {
         "name": name,
         "exam": parse_exam(claude, today),
@@ -78,15 +62,11 @@ def subject_detail(root, name, today):
         "topics": topics,
         "mistakes": mistakes,
         "notes": session_notes(folder),
-        "links": links,
         "hasLinksFile": (folder / "links.json").exists(),
         "linksReady": semantic.installed(),
-        "depths": sd.depths(len(topics), links),
         "moved": sd.what_moved(events),
         "unlogged": sd.unlogged(topics, events) if events else 0,
         "hasEvents": bool(events),
-        "replay": replay if started >= REPLAY_MIN_STARTED else None,
-        "replayApprox": any(e["kind"] == "import" for e in events),
         "warnings": warnings,
     }
 
