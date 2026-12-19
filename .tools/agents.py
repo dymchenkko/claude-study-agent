@@ -47,9 +47,28 @@ NOTE = (
     "converted lecture; open a screenshot only when the student points you to it."
 )
 
-def note(subject, now=None):
+# Added when the student speaks (study gui's mic): the reply is read aloud, so it must work for the ear.
+# A listener can't scroll back: three questions in one reply means the first one is forgotten by the third.
+VOICE = (
+    "\nRIGHT NOW THE STUDENT IS TALKING TO YOU BY VOICE. Your reply is read aloud and they listen instead of "
+    "reading, then answer by speaking. Talk like a tutor sitting next to them, not like a written lesson:\n"
+    "- One small step per turn: at most 2-3 short sentences (about 40 words) before you stop and let them talk.\n"
+    "- End with exactly ONE question, as the very last sentence. Never two questions, never a question followed "
+    "by more explanation, never a choice of several things to do. If you want to ask more, ask it next turn.\n"
+    "- Teach in small pieces and check after each one: say a bit, ask one short question about it, wait. The "
+    "student gets feedback all the time, not after the whole topic.\n"
+    "- Grade in a few spoken words (\"Right.\", \"Almost: ...\", \"Not quite: ...\") plus one sentence why.\n"
+    "- No headings, lists or tables. If something has to be seen (a formula, a table, a diagram), put it on its own "
+    "line and say \"look at the screen\"; keep the spoken part short. Citations stay in parentheses: they are "
+    "shown, not read.\n"
+    "This replaces the length and task rules of CLAUDE.md for spoken turns. Everything else still holds: ground "
+    "answers in the materials, grade honestly, update progress.md, mistakes.md and the session log."
+)
+
+
+def note(subject, now=None, voice=False):
     now = now or datetime.now()
-    return NOTE.format(subject=subject, now=f"{now:%A} {now:%Y-%m-%d} {now:%H:%M}")
+    return NOTE.format(subject=subject, now=f"{now:%A} {now:%Y-%m-%d} {now:%H:%M}") + (VOICE if voice else "")
 
 
 LABELS = {"Grep": "Searching your lectures", "Glob": "Searching your lectures",
@@ -89,7 +108,7 @@ class ClaudeAdapter:
         except OSError:
             return False
 
-    def start(self, prompt, subject, session_id=None):
+    def start(self, prompt, subject, session_id=None, voice=False):
         # print mode cannot ask for permission, so the browser tools are allowed up front
         cmd = [self.binary, "-p", prompt, "--output-format", "stream-json", "--verbose",
                "--include-partial-messages", "--disallowedTools", "AskUserQuestion",
@@ -97,7 +116,7 @@ class ClaudeAdapter:
                # only the study folder's settings and skills: the user's own plugins, connectors and their
                # skill lists add ~9K tokens that every step of every reply would re-send
                "--strict-mcp-config", "--setting-sources", "project,local",
-               "--append-system-prompt", note(subject)]
+               "--append-system-prompt", note(subject, voice=voice)]
         if TUTOR_MODEL:
             cmd += ["--model", TUTOR_MODEL]
         if session_id:

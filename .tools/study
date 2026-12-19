@@ -46,10 +46,14 @@ import mistakes  # noqa: E402  (standard library only)
 import patterns  # noqa: E402  (standard library only)
 import planner   # noqa: E402  (standard library only)
 import studydata  # noqa: E402  (standard library only)
+import voice     # noqa: E402  (standard library only)
 
 ROOT = Path(__file__).resolve().parent.parent
 TEMPLATE = ROOT / "_template"
 MODEL = ROOT / ".tools/models/ggml-large-v3-turbo-q5_0.bin"
+MODEL_URL = ("https://huggingface.co/ggerganov/whisper.cpp/resolve/"
+             "5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo-q5_0.bin")
+MODEL_SHA = "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2"
 SEMANTIC = ROOT / ".tools/semantic.py"
 INDEX_DIR = ROOT / ".tools/index"
 CONFIG = ROOT / ".tools/config.json"
@@ -386,12 +390,15 @@ def cmd_doctor():
     ]:
         ok = shutil.which(tool)
         print(f"  {'ok ' if ok else '-- '} {tool:<14} {need:<22} {'' if ok else 'install: ' + fix}")
-    print(f"  {'ok ' if MODEL.exists() else '-- '} {'whisper model':<14} {'video / audio':<22} "
-          f"{'' if MODEL.exists() else 'download: see README (Requirements)'}")
+    print(f"  {'ok ' if MODEL.exists() else '-- '} {'whisper model':<14} {'recordings, voice':<22} "
+          f"{'' if MODEL.exists() else 'install: study setup'}")
     ocr = ("Apple Vision" if hw["os"] == "Darwin" and shutil.which("swiftc")
            else "tesseract" if shutil.which("tesseract") else None)
     print(f"  {'ok ' if ocr else '-- '} {'OCR':<14} {'scanned PDFs':<22} " + (f"({ocr})" if ocr else
           "install: xcode-select --install  |  apt install tesseract-ocr tesseract-ocr-<lang>"))
+    spoken = voice.Speaker().engine()
+    print(f"  {'ok ' if spoken == 'voices' else '-- '} {'voices':<14} {'spoken replies (gui)':<22} "
+          + ("" if spoken == "voices" else "install: study setup" + ("  (until then: macOS say)" if spoken else "")))
     drawio, _ = diagram.editor()
     print(f"  {'ok ' if drawio else '-- '} {'draw.io':<14} {'drawing diagrams':<22} "
           + (f"({drawio})" if drawio else "optional: brew install --cask drawio  (else the browser)"))
@@ -421,6 +428,8 @@ def cmd_setup(mode=None):
     CONFIG.write_text(json.dumps({"mode": mode, "index_device": device,
                                   "search_device": device}, indent=2) + "\n")
     print(f"Saved {CONFIG.relative_to(ROOT)}")
+    install_whisper()
+    install_voices()
     if mode == "off":
         print("The tutor will use Grep over converted/. Run `study setup` again any time to change.")
         return
@@ -435,6 +444,31 @@ def cmd_setup(mode=None):
             print(f"-> indexing {s}", flush=True)
             cmd_index(s)
     print("Done. Try: study search <Subject> \"<topic in plain words>\"")
+
+
+def install_whisper():
+    """The whisper model (575 MB): lecture recordings in /ingest and talking to the tutor in study gui.
+    Optional: a failure is only a note."""
+    if not MODEL.exists():
+        print("-> downloading the whisper model (575 MB, for lecture recordings and voice)", flush=True)
+        try:
+            semantic.download(MODEL_URL, MODEL, MODEL_SHA)
+        except (OSError, SystemExit) as e:
+            print(f"Note: the whisper model is not set up ({e}). Recordings and voice need it; run study setup again later.")
+            return
+    if not shutil.which("whisper-cli"):
+        print("Note: whisper.cpp itself is missing: brew install whisper-cpp  (Linux: build whisper.cpp)")
+
+
+def install_voices():
+    """The tutor's spoken voices for study gui (~60 MB from GitHub). Optional: a failure is only a note."""
+    if voice.tts_installed():
+        return
+    try:
+        voice.install_tts()
+        print("OK  voices: Gosia (Polish) and Kristin (English) for spoken replies in study gui")
+    except RuntimeError as e:
+        print(f"Note: spoken replies are not set up ({e}). Everything else works; run study setup again later.")
 
 
 def cmd_index(name):

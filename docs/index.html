@@ -49,6 +49,7 @@
     "Logs every mistake and the habit behind it, re-tests it on fresh examples until fixed",
     "Mock exams in your course's real exam format",
     "Local lecture transcription with whisper.cpp",
+    "Talk to the tutor by voice: local speech recognition and spoken replies in Polish and English",
     "Offline cross-language semantic search over your files",
     "Local study dashboard with today's plan and points at stake"
   ]
@@ -322,7 +323,7 @@ cd ~/Study &amp;&amp; claude   <span class="c"># then type /setup</span></code><
 
 <section class="rule" id="dashboard" aria-labelledby="h-dash">
   <h2 id="h-dash">One screen for today</h2>
-  <p class="sub">Run <code>study gui</code> for a local dashboard: today's ten-minute plan, the test that is closest, and a tutor that answers from your lectures and shows where.</p>
+  <p class="sub">Run <code>study gui</code> for a local dashboard: today's ten-minute plan, the test that is closest, and a tutor that answers from your lectures and shows where. Click the mic to talk to it: it listens and answers out loud.</p>
   <figure class="shot">
     <img src="assets/study-gui.jpg" width="1485" height="812" loading="lazy" alt="The Claude Study Agent dashboard: a list of courses on the left, today's plan with a Start the 10 minutes button, and the tutor chat citing Wykład 2 at 00:20:02.">
     <figcaption>The study dashboard. Course names are blurred; it runs in your browser, on your machine.</figcaption>
@@ -338,7 +339,7 @@ cd ~/Study &amp;&amp; claude   <span class="c"># then type /setup</span></code><
     <div class="entry"><svg class="ico" aria-hidden="true"><use href="#i-flag"/></svg><div><h3>Knows why you got it wrong</h3><p>Each mistake is linked to the habit behind it and re-checked on a fresh example, never the old question, until it is fixed.</p></div></div>
     <div class="entry"><svg class="ico" aria-hidden="true"><use href="#i-pen"/></svg><div><h3>Tutors, doesn't lecture</h3><p>One idea at a time in under 150 words, then a 2–5 minute task. Hints before answers, honest grading.</p></div></div>
     <div class="entry"><svg class="ico" aria-hidden="true"><use href="#i-exam"/></svg><div><h3>Mock exams in your format</h3><p>Quizzes and full mock exams that match your course's real exam. Each question is checked against its cited page before you see it.</p></div></div>
-    <div class="entry"><svg class="ico" aria-hidden="true"><use href="#i-mic"/></svg><div><h3>Transcribes lectures locally</h3><p>Video and audio become timestamped text with whisper.cpp, on your machine. Paste a lecture link and it downloads it.</p></div></div>
+    <div class="entry"><svg class="ico" aria-hidden="true"><use href="#i-mic"/></svg><div><h3>Transcribes lectures locally</h3><p>Video and audio become timestamped text with whisper.cpp, on your machine. Paste a lecture link and it downloads it. In the dashboard you can also talk to the tutor, and it answers out loud.</p></div></div>
     <div class="entry"><svg class="ico" aria-hidden="true"><use href="#i-search"/></svg><div><h3>Finds things by meaning</h3><p>Offline hybrid search: a question in Polish finds the English slide. Scanned PDFs are read with OCR.</p></div></div>
     <div class="entry"><svg class="ico" aria-hidden="true"><use href="#i-dot"/></svg><div><h3>Knows what's at stake</h3><p>List your tests, homework and labs with dates and points. A test within 14 days puts that course in focus.</p></div></div>
   </div>

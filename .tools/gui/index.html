@@ -210,6 +210,17 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; margin:
 .attach:hover:not(:disabled) { color: var(--accent); background: var(--accent-soft); }
 .attach:disabled { opacity: .45; cursor: not-allowed; }
 .attach.busy { font-size: 12px; }
+/* voice: conversation mode. A ring that follows your voice while it listens, solid while it hears you,
+   bars while the tutor talks */
+.mic.on { color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 calc(var(--lvl, 0) * 7px) var(--accent-soft);
+  transition: box-shadow .08s linear; }
+.mic.on:hover:not(:disabled) { color: var(--accent); background: var(--accent-soft); }
+.mic.hearing, .mic.hearing:hover:not(:disabled) { color: var(--accent-ink); background: var(--accent); }
+.mic .bars { display: flex; gap: 2px; align-items: center; height: 18px; }
+.mic .bars i { width: 3px; height: 6px; border-radius: 2px; background: currentColor; animation: bar .9s ease-in-out infinite; }
+.mic .bars i:nth-child(2) { animation-delay: .15s; } .mic .bars i:nth-child(3) { animation-delay: .3s; }
+@keyframes bar { 50% { height: 16px; } }
+@media (prefers-reduced-motion: reduce) { .mic.on { transition: none; } .mic .bars i { animation: none; } }
 .tutor.dropping { outline: 2px dashed var(--accent); outline-offset: -8px; }
 .pending { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 .pending:empty { display: none; }
@@ -511,6 +522,7 @@ h1, h2, h3 { font-weight: 600; letter-spacing: -.012em; }
       <div class="compose"><div class="pending" id="pending" aria-label="Files to add"></div><div class="box">
         <button class="attach" id="attach" title="Attach lecture files, screenshots or iPhone photos (or drop / paste them here), add a note if you like, then Send" aria-label="Add lecture files or screenshots"></button>
         <input type="file" id="fileInput" multiple hidden accept=".pdf,.pptx,.docx,.xlsx,.md,.txt,.mp4,.mov,.mkv,.webm,.m4a,.mp3,.wav,.png,.jpg,.jpeg,.gif,.webp,.heic,.heif">
+        <button class="attach mic" id="mic" type="button" aria-label="Talk to your tutor" hidden></button>
         <textarea id="input" placeholder="Ask your tutor… (Enter to send, Shift+Enter for a new line)" rows="2"></textarea>
         <button class="btn guess" id="guess" title="Send it marked as a guess, so a lucky right answer doesn't count as proof (Alt+Enter)">Send as guess</button>
         <button class="btn primary" id="send">Send</button>
@@ -1195,7 +1207,7 @@ function renderChat() {
     `<div class="bubble error">Can't find <b>${esc(state.list?.agent)}</b> on this computer. Install Claude Code and sign in, then reopen <code>study gui</code>.</div>`;
   logEl.innerHTML = ready + (!c || !c.messages.length ? welcome : c.messages.map(m => {
     if (m.role === 'note') return `<div class="chatnote">${esc(m.text)}</div>`;
-    if (m.role === 'me') return `<div class="bubble me">${esc(m.text)}${m.guess ? '<span class="guessed">sent as a guess</span>' : ''}${m.images?.length ? `<div class="shots">${m.images.map(im => {
+    if (m.role === 'me') return `<div class="bubble me">${esc(m.text)}${m.guess ? '<span class="guessed">sent as a guess</span>' : ''}${m.voice ? '<span class="guessed">said aloud</span>' : ''}${m.images?.length ? `<div class="shots">${m.images.map(im => {
       const u = `/api/screen?t=${encodeURIComponent(token)}&subject=${encodeURIComponent(im.s)}&name=${encodeURIComponent(im.n)}`;
       return `<a href="${u}" target="_blank" rel="noopener"><img src="${u}" alt="Screenshot ${esc(im.n)}" loading="lazy"></a>`; }).join('')}</div>` : ''}</div>`;
     const last = m === c.messages[c.messages.length - 1], busy = c.running && last;
@@ -1235,23 +1247,25 @@ function renderChat() {
     if (!b.classList.contains('done')) b.disabled = running;
   });
   document.querySelectorAll('[data-draw]').forEach(b => { b.disabled ||= !currentTopic(); });
+  renderMic();
 }
 
 async function send(text, shown) {
   const name = state.current; if (!name) return;
   const c = chatFor(name); text = text.trim();
   if (!text || c.running) return;
+  if (!shown?.voice) { convoEnd(); speechStop(); }  // typing ends the conversation; only spoken answers get spoken replies
   input.value = '';
   const reply = { role: 'tutor', text: '', tools: [] };
   // last few messages, so a new session (after a blocked reply, or when the old one grew too long) can pick up
   const recent = c.carry ?? c.messages.filter(m => m.role !== 'note' && m.text).slice(-4).map(m => ({ role: m.role, text: m.text }));
-  c.messages.push(shown ? { role: 'me', text: shown.text, images: shown.images, guess: shown.guess } : { role: 'me', text }, reply);
+  c.messages.push(shown ? { role: 'me', text: shown.text, images: shown.images, guess: shown.guess, voice: shown.voice } : { role: 'me', text }, reply);
   c.running = true; state.planOpen = false; renderChat();
   const gen = c.gen = (c.gen ?? 0) + 1, abort = c.abort = new AbortController();
   const live = () => c.gen === gen;  // false once New chat has reset this conversation
   try {
     const res = await fetch(`/api/chat?t=${encodeURIComponent(token)}`, { method: 'POST', signal: abort.signal,
-      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: text, subject: name, sessionId: c.sessionId, recent }) });
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: text, subject: name, sessionId: c.sessionId, recent, voice: !!shown?.voice }) });
     if (!res.ok) { reply.error = (await res.json().catch(() => ({}))).error ?? `Error ${res.status}`; return; }
     const reader = res.body.getReader(), dec = new TextDecoder(); let buf = '';
     for (;;) {
@@ -1266,7 +1280,7 @@ async function send(text, shown) {
         else if (ev.type === 'session') { c.sessionId = ev.sessionId; delete c.carry; }
         else if (ev.type === 'fresh') reply.fresh = true;
         else if (ev.type === 'blocked') reply.blocked = true;
-        else if (ev.type === 'text') reply.text += ev.text;
+        else if (ev.type === 'text') { reply.text += ev.text; speechFeed(reply.text); }
         else if (ev.type === 'tool') reply.tools.push(ev.label);
         else if (ev.type === 'error') reply.error = ev.message;
         else if (ev.type === 'done') { if (ev.sessionId) c.sessionId = ev.sessionId; if (ev.stopped) reply.stopped = true; }
@@ -1279,8 +1293,10 @@ async function send(text, shown) {
   } finally {
     delete reply.tools;
     if (!live()) return;  // New chat already reset this conversation
+    speechFeed(reply.text, true);
     c.running = false; c.runId = null; c.abort = null;
     saveChat(name);
+    convoResume();  // nothing (left) to say: listen again
     if (name === state.current) renderChat();
     reload();  // the tutor updated progress.md / mistakes.md / events.jsonl: show it
   }
@@ -1344,10 +1360,214 @@ async function addFiles(name, note) {
 }
 
 async function stop() {
+  speechStop();
   const c = state.current && chatFor(state.current);
   if (c?.runId) await fetch(`/api/chat/stop?t=${encodeURIComponent(token)}`, { method: 'POST',
     headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ runId: c.runId }) });
 }
+
+
+// ---------- voice: talk to the tutor and hear it answer ----------
+// Conversation mode: click the mic once and just talk. The page listens for your voice, and after a pause
+// (SILENCE_MS) whisper.cpp writes down what you said and it is sent. The reply is read aloud sentence by
+// sentence while it streams, then the page listens again. Nothing is recorded while the tutor thinks or
+// talks, so it never hears itself. Click the mic while it talks to cut in; click it (or Esc) otherwise to end.
+// Speech recognition and the voices run on this computer (voice.py).
+const micBtn = document.getElementById('mic');
+const MIC = '<svg class="ico" viewBox="0 0 16 16"><rect x="5.5" y="1.5" width="5" height="8.5" rx="2.5"/><path d="M3 7.5a5 5 0 0 0 10 0M8 12.5v2"/></svg>';
+// the speaking rules themselves go into the tutor's instructions (agents.py VOICE); this only marks the answer
+const VOICE_NOTE = '\n\n(How I answered: said aloud; written down by speech recognition, so read past small slips.)';
+const SILENCE_MS = 1500;       // this long a pause ends your turn: long enough for an "hmm…" mid-answer
+const MIN_SPEECH_MS = 400;     // shorter sounds (a cough, a door) are not an answer
+const IDLE_RESTART_MS = 20000; // a long silence is thrown away so the recording stays short
+// phase: off | listening (waiting for you) | hearing (you are talking) | writing (whisper) | waiting (the tutor's turn)
+const convo = { on: false, name: null, phase: 'off', stream: null, ctx: null, analyser: null, buf: null, timer: null,
+  rec: null, recStart: 0, speechMs: 0, quietMs: 0, noise: 0.004, warmed: false };
+const speech = { on: false, gen: 0, loop: null, said: 0, queue: [], playing: null, lang: null, context: '' };
+const talking = () => speech.loop !== null && speech.loop === speech.gen;
+
+function speechStart(context = '') {  // context: what you said, so the reply's voice matches your language
+  speech.gen++; speech.queue = []; speech.said = 0; speech.playing?.pause();
+  speech.lang = null; speech.context = context;
+  speech.on = !!state.list?.voice?.speak;
+}
+function speechStop() {
+  speech.gen++; speech.queue = []; speech.on = false; speech.playing?.pause(); renderMic();
+}
+// Called with the whole reply so far: whole sentences go to the queue, the unfinished end waits (all of it
+// once the reply is final). Never cuts inside a code block or a formula.
+function speechFeed(text, final) {
+  if (!speech.on) return;
+  let rest = text.slice(speech.said);
+  if (!final) {
+    let cut = -1, m; const re = /[.!?…:](?=\s)|\n\s*\n/g;
+    while ((m = re.exec(rest))) cut = m.index + m[0].length;
+    if (cut < 0) return;
+    rest = rest.slice(0, cut);
+    if ((rest.match(/```/g) || []).length % 2 || (rest.match(/\$\$/g) || []).length % 2) return;
+  }
+  speech.said += rest.length;
+  if (final) speech.on = false;
+  if (rest.trim()) { speech.queue.push(rest); if (!talking()) speechLoop(speech.loop = speech.gen); }
+}
+// The first sentence decides the voice (with what you said as context); the rest of the reply keeps it.
+const speakFetch = text => fetch(`/api/speak?t=${encodeURIComponent(token)}`, { method: 'POST',
+  headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, lang: speech.lang, context: speech.context }) })
+  .then(r => { speech.lang ??= r.headers.get('X-Lang'); return r.status === 200 ? r.blob() : null; }).catch(() => null);
+// Plays the queue in order; the next sentence is made while the current one plays.
+async function speechLoop(gen) {
+  renderMic();
+  let ahead = null;
+  while (gen === speech.gen) {
+    if (!ahead) { if (!speech.queue.length) break; ahead = speakFetch(speech.queue.shift()); }
+    const blob = await ahead; ahead = null;
+    if (gen !== speech.gen) return;
+    if (speech.queue.length) ahead = speakFetch(speech.queue.shift());
+    if (blob) await playBlob(blob);
+  }
+  if (gen === speech.gen) { speech.loop = null; renderMic(); convoResume(); }
+}
+function playBlob(blob) {
+  return new Promise(done => {
+    const a = speech.playing = new Audio(URL.createObjectURL(blob));
+    const end = () => { URL.revokeObjectURL(a.src); if (speech.playing === a) speech.playing = null; done(); };
+    a.onended = end; a.onerror = end; a.onpause = end;  // paused = stopped by the student
+    a.play().catch(end);
+  });
+}
+
+function chatNote(name, text) {
+  const c = chatFor(name); c.messages.push({ role: 'note', text }); saveChat(name);
+  if (name === state.current) renderChat();
+}
+async function convoStart() {
+  const name = state.current; if (!name || convo.on) return;
+  const c = chatFor(name); if (c.running || c.uploading) return;
+  if (!convo.warmed) { convo.warmed = true; post('/api/voice/warm', {}).catch(() => {}); }  // loads whisper and the voices now
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+  } catch {
+    return chatNote(name, 'The microphone is blocked. Allow it for this page (the icon at the left of the address bar), then click the mic again.');
+  }
+  const ctx = new AudioContext(), analyser = ctx.createAnalyser();
+  analyser.fftSize = 1024; ctx.createMediaStreamSource(stream).connect(analyser);
+  Object.assign(convo, { on: true, name, stream, ctx, analyser, buf: new Float32Array(analyser.fftSize), noise: 0.004 });
+  convo.timer = setInterval(convoTick, 50);
+  convoListen();
+}
+function convoEnd() {
+  if (!convo.on) return;
+  clearInterval(convo.timer); convoDrop();
+  convo.stream.getTracks().forEach(t => t.stop()); convo.ctx.close().catch(() => {});
+  Object.assign(convo, { on: false, phase: 'off', stream: null, ctx: null, analyser: null });
+  micBtn.style.removeProperty('--lvl');
+  speechStop();
+}
+function convoDrop() {  // stop the current recording and throw it away
+  const rec = convo.rec; convo.rec = null;
+  if (rec) { rec.ondataavailable = rec.onstop = null; if (rec.state !== 'inactive') rec.stop(); }
+}
+// A fresh recording that waits for your voice. It runs from the start, so your first syllable is never cut off.
+function convoListen() {
+  if (!convo.on) return;
+  convoDrop();
+  const type = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find(t => MediaRecorder.isTypeSupported?.(t));
+  const rec = new MediaRecorder(convo.stream, type ? { mimeType: type } : undefined), chunks = [];
+  rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+  rec.chunks = chunks; rec.start();
+  Object.assign(convo, { rec, recStart: Date.now(), phase: 'listening', speechMs: 0, quietMs: 0 });
+  renderMic();
+}
+// Every 50 ms: how loud is the mic? Speech is a level well above the room's own noise, which is learned while you are quiet.
+function convoTick() {
+  if (!convo.on) return;
+  convo.analyser.getFloatTimeDomainData(convo.buf);
+  let sum = 0; for (const v of convo.buf) sum += v * v;
+  const rms = Math.sqrt(sum / convo.buf.length);
+  const listening = convo.phase === 'listening' || convo.phase === 'hearing';
+  micBtn.style.setProperty('--lvl', listening ? Math.min(1, rms * 14).toFixed(2) : 0);
+  if (!listening) return;
+  const loud = rms > Math.max(0.012, convo.noise * 3);
+  if (convo.phase === 'listening') {
+    if (loud) {
+      convo.speechMs += 50;
+      if (convo.speechMs >= 150) { convo.phase = 'hearing'; convo.quietMs = 0; renderMic(); }
+    } else {
+      convo.speechMs = 0; convo.noise = convo.noise * 0.95 + rms * 0.05;
+      if (Date.now() - convo.recStart > IDLE_RESTART_MS) convoListen();
+    }
+    return;
+  }
+  if (loud) { convo.speechMs += 50; convo.quietMs = 0; } else convo.quietMs += 50;
+  if (convo.quietMs >= SILENCE_MS) convoHeard();
+}
+// You paused: send what was said, unless it was only a short noise.
+function convoHeard() {
+  if (convo.speechMs < MIN_SPEECH_MS) return convoListen();
+  const rec = convo.rec, name = convo.name; convo.rec = null;
+  convo.phase = 'writing'; renderMic();
+  rec.onstop = () => convoSend(name, new Blob(rec.chunks, { type: rec.mimeType }), rec.mimeType || 'audio/webm');
+  rec.stop();
+}
+async function convoSend(name, blob, type) {
+  let text = '';
+  try {
+    const r = await fetch(`/api/transcribe?t=${encodeURIComponent(token)}&subject=${encodeURIComponent(name)}`, { method: 'POST',
+      headers: { 'Content-Type': type }, body: blob }).then(r => r.json());
+    if (r.error) throw new Error(r.error);
+    text = (r.text || '').trim();
+  } catch (err) {
+    chatNote(name, `Voice didn't work: ${err.message}`);
+  }
+  if (!convo.on) return;
+  if (!text || name !== state.current || chatFor(name).running) return convoListen();  // nothing heard: keep listening
+  convo.phase = 'waiting';
+  speechStart(text);
+  send(text + VOICE_NOTE, { text, voice: true });
+  renderMic();
+}
+// The tutor's turn is over (reply finished and spoken): listen again, after a beat so the last word's echo fades.
+function convoResume() {
+  if (!convo.on || convo.phase !== 'waiting' || talking() || chatFor(convo.name).running) return;
+  setTimeout(() => {
+    if (convo.on && convo.phase === 'waiting' && !talking() && !chatFor(convo.name).running) convoListen();
+  }, 350);
+}
+function micClick() {
+  if (!convo.on) return convoStart();
+  if (talking()) { speechStop(); return convoListen(); }  // cut in: it stops and listens to you
+  convoEnd();
+}
+const MIC_SAYS = {
+  off: 'Talk with your tutor: click once, then just speak. It answers out loud and listens again. Click again or Esc to end.',
+  listening: 'Listening… just speak. (Click the mic or press Esc to end the conversation.)',
+  hearing: 'Hearing you… pause when you are done.',
+  writing: 'Writing down what you said…',
+  thinking: 'The tutor is thinking…',
+  speaking: 'The tutor is talking. Click the mic to cut in, or press Esc.',
+};
+function renderMic() {
+  if (!micBtn) return;
+  if (convo.on && state.current !== convo.name) return convoEnd();  // another subject: the conversation ends
+  micBtn.hidden = !state.list?.voice?.listen || !window.MediaRecorder || !window.AudioContext;
+  const c = state.current ? chatFor(state.current) : null, speaking = talking();
+  const phase = !convo.on ? 'off' : speaking ? 'speaking'
+    : convo.phase === 'waiting' ? (c?.running ? 'thinking' : 'listening') : convo.phase;  // the beat before it listens again
+  micBtn.classList.toggle('on', convo.on);
+  micBtn.classList.toggle('hearing', phase === 'hearing');
+  micBtn.classList.toggle('talking', speaking);
+  micBtn.disabled = !state.current || (!convo.on && !speaking && (!!c?.running || !!c?.uploading));
+  micBtn.title = MIC_SAYS[phase];
+  micBtn.setAttribute('aria-pressed', convo.on ? 'true' : 'false');
+  micBtn.innerHTML = phase === 'writing' ? '…' : speaking ? '<span class="bars"><i></i><i></i><i></i></span>' : MIC;
+  if (convo.on) input.placeholder = MIC_SAYS[phase];
+}
+micBtn.addEventListener('click', micClick);
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (convo.on) convoEnd(); else if (talking()) speechStop();
+});
 
 // ---------- events ----------
 sendBtn.addEventListener('click', () => (chatFor(state.current).running ? stop() : submit()));
@@ -1388,6 +1608,7 @@ document.getElementById('pending').addEventListener('click', e => {
 // New chat also ends a run that hangs: ask the server to stop it, drop the stream, and start over.
 function resetChat(name, keepScreen) {
   const c = chatFor(name);
+  convoEnd(); speechStop();
   if (c.running) { stop(); c.abort?.abort(); }
   c.gen = (c.gen ?? 0) + 1; c.running = false; c.runId = null; c.abort = null; c.sessionId = null;
   if (keepScreen) {
