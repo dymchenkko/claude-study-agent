@@ -118,6 +118,21 @@ class Weight(unittest.TestCase):
         self.assertEqual(sd.topic_weight("Gray code & grouping rule", self.SYL), 2)
         self.assertEqual(sd.topic_weight("Something else entirely", self.SYL), 2)
 
+    def test_a_guessed_weight_counts(self):
+        rows = "".join(f"| {w} topic | {w} |\n" for w in ("high?", "med?", "low?", "—"))
+        syl = sd.parse_syllabus("| Topic | Exam weight |\n|---|---|\n" + rows)
+        self.assertEqual([r["weight"] for r in syl], [3, 2, 1, 2])
+
+    def test_labs_in_a_second_table_keep_their_weight(self):
+        syl = sd.parse_syllabus(
+            "## Wykład\n\n| # | Topic | Sources | Exam weight |\n|---|---|---|---|\n| W1 | Security models | x | med |\n\n"
+            "## Lab\n\n| # | Scenariusz / temat | Sources | Exam weight |\n|---|---|---|---|\n| L1 | Remote shells | y | high |\n\n"
+            "## Extra\n\n| Topic | Exam weight |\n|---|---|\n| Exam rules | low |\n\n"
+            "| Person | Room |\n|---|---|\n| Nowak | 12 |\n")
+        self.assertEqual([(r["topic"], r["weight"]) for r in syl],
+                         [("Security models", 2), ("Remote shells", 3), ("Exam rules", 1)])
+        self.assertEqual(sd.topic_weight("L1 Remote shells (reverse/bind)", syl), 3)
+
 
 class Events(Tmp):
     def test_import_once_and_only_with_started_topics(self):

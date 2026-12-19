@@ -33,29 +33,6 @@ _EXT = re.compile(r"\.(pdf|pptx|docx|xlsx|mp4|mov|mkv|webm|m4a|mp3|wav|md|txt)\b
 
 # ---------- syllabus ----------
 
-def syllabus_rows(md):
-    """Rows of EVERY table with a Sources column (a syllabus may split lectures and labs into two),
-    as {"id", "topic", "sources"}. The topic column is the first that isn't #, Sources or Exam."""
-    rows, lines = [], [l.strip() for l in md.splitlines()]
-    i = 0
-    while i < len(lines) - 1:
-        head = [c.lower() for c in sd._cells(lines[i])] if lines[i].startswith("|") else []
-        if not any(h.startswith("source") for h in head):
-            i += 1
-            continue
-        src = next(k for k, h in enumerate(head) if h.startswith("source"))
-        num = next((k for k, h in enumerate(head) if h in ("#", "id", "nr", "no")), None)
-        name = next((k for k, h in enumerate(head) if k not in (src, num) and not h.startswith("exam")), None)
-        i += 2
-        while i < len(lines) and lines[i].startswith("|"):
-            cells = sd._cells(lines[i])
-            get = lambda k: cells[k] if k is not None and k < len(cells) else ""  # noqa: E731
-            if get(name):
-                rows.append({"id": get(num), "topic": get(name), "sources": get(src)})
-            i += 1
-    return rows
-
-
 def match_rows(topics, rows):
     """progress topic index -> syllabus row index (or None). Tried in order: the topic starts with the
     row's id ("W3 Modele..." / row "W3"), the names share a prefix or at least half the topic's words,
@@ -237,7 +214,7 @@ def load_index(idx):
 def topic_vectors(folder, idx, topics, engine_factory):
     """(vectors, chunk id sets, how) per topic; how is 'sources', 'search' or None (nothing found)."""
     files = load_index(idx)
-    rows = syllabus_rows(sd._read(Path(folder) / "syllabus.md"))
+    rows = [r for r in sd.syllabus_rows(sd._read(Path(folder) / "syllabus.md")) if r["sources"] is not None]
     match = match_rows(topics, rows)
     vecs, ids, how, missing = [], [], [], []
     for i in range(len(topics)):

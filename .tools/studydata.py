@@ -135,13 +135,38 @@ def parse_mistakes(md):
     return out
 
 
-def parse_syllabus(md):
-    rows = []
-    for r in table_rows(md, ["topic", "exam"]):
-        if _col(r, "topic"):
-            word = (_col(r, "exam").split() or [""])[0].lower().strip("*.,")
-            rows.append({"topic": _col(r, "topic"), "weight": WEIGHTS.get(word, 2)})
+def syllabus_rows(md):
+    """Rows of EVERY topic table (a syllabus may split lectures and labs into two), as
+    {"id", "topic", "sources", "exam"}; sources is None when the table has no such column. A topic table has
+    a Sources column, or a Topic and an Exam one. The topic column can have any name ("Scenariusz / temat"):
+    without a "Topic" it is the first that isn't #, Sources or Exam."""
+    rows, lines = [], [l.strip() for l in md.splitlines()]
+    i = 0
+    while i < len(lines) - 1:
+        head = [c.lower() for c in _cells(lines[i])] if lines[i].startswith("|") else []
+        col = {n: next((k for k, h in enumerate(head) if h.startswith(n)), None) for n in ("source", "topic", "exam")}
+        if col["source"] is None and (col["topic"] is None or col["exam"] is None):
+            i += 1
+            continue
+        num = next((k for k, h in enumerate(head) if h in ("#", "id", "nr", "no")), None)
+        name = col["topic"] if col["topic"] is not None else next(
+            (k for k, h in enumerate(head) if k not in (col["source"], num) and not h.startswith("exam")), None)
+        i += 2
+        while i < len(lines) and lines[i].startswith("|"):
+            cells = _cells(lines[i])
+            get = lambda k: cells[k] if k is not None and k < len(cells) else ""  # noqa: E731
+            if get(name):
+                rows.append({"id": get(num), "topic": get(name), "exam": get(col["exam"]),
+                             "sources": None if col["source"] is None else get(col["source"])})
+            i += 1
     return rows
+
+
+def parse_syllabus(md):
+    """[{topic, weight}] for every topic in the syllabus: high 3, med 2, low 1 (also as a guess, "high?"),
+    anything else 2."""
+    return [{"topic": r["topic"], "weight": WEIGHTS.get((r["exam"].split() or [""])[0].lower().strip("*.,?"), 2)}
+            for r in syllabus_rows(md)]
 
 
 _WORD = re.compile(r"[^\W_]{3,}")
