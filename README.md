@@ -277,6 +277,16 @@ Most Claude Code tutor skills turn a document into notes and quiz you on it. Cla
 </details>
 
 <details>
+<summary><b>Is this a RAG (retrieval-augmented generation) app?</b></summary>
+
+Yes, at its core. RAG means the AI first searches a set of documents, then answers from the passages it found instead of from memory alone. Here, `/ingest` turns your lectures into searchable text, the tutor finds the relevant passages, and Claude teaches from them, citing the page, slide or timestamp.
+
+More precisely, it is *agentic* RAG: instead of one fixed search per question, the tutor decides when to search, looks up exact terms and formulas directly, and opens the original page when the text isn't enough. Embeddings are optional; without them it uses exact-word search.
+
+It also goes beyond RAG: it remembers your levels, mistakes and habits, schedules reviews, and builds and grades quizzes and mock exams. In short, it is an AI tutor agent that uses RAG over your own course materials, with a long-term memory of what you know.
+</details>
+
+<details>
 <summary><b>Do I need an API key? What does it cost?</b></summary>
 
 No API key. It runs on your existing Claude Pro or Max subscription through Claude Code, and sessions count towards your normal plan limits. Every other part (conversion, OCR, transcription, semantic search) is free and open-source and runs on your machine.
