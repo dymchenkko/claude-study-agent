@@ -18,7 +18,8 @@ argument-hint: "<subject> [video-url]"
 4. Update `syllabus.md`: add or refine topic rows in course order with precise sources
    (`file p.x–y`, `slide n`, `[hh:mm:ss]`) and an exam-weight guess (high/med/low) based on emphasis,
    repetition across lectures and the lecturer notes in `CLAUDE.md`. Merge duplicates; don't delete rows.
-5. Add new topics to `progress.md` with Level 0 and no dates.
+5. Add the new topics to my memory, in course order and with the same names: `~/Study/.tools/study topic add
+   <Subject> "<topic>" "<topic>" …`. Topics it already knows are skipped.
 5b. If `links.json` exists, run `~/Study/.tools/study links <Subject> --write`: the local embedding model adds
    links for the new topics (existing links are kept). Don't write links yourself. If it says semantic search
    is off, skip this step.

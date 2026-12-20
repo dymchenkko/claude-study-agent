@@ -6,7 +6,7 @@ argument-hint: "<subject> [minutes] [html]"
 
 # Mock exam
 
-1. Read the subject's `CLAUDE.md` (exam format, date, emphasis), `syllabus.md`, `progress.md`, `mistakes.md`.
+1. Read the subject's `CLAUDE.md` (exam format, date, emphasis), `syllabus.md`, and run `~/Study/.tools/study memory <Subject>`.
    If the format is unknown, ask once (or default: 20 MCQ + 3 open problems, 60 min).
 2. Build the exam from my materials, cumulative across the syllabus, weighted by exam weight and emphasis,
    with ~25 % targeted at weak topics and past mistakes. For each syllabus topic, find its sources with
@@ -28,5 +28,5 @@ argument-hint: "<subject> [minutes] [html]"
 5. **Report:** readiness verdict (Not ready / Borderline / Ready), score by topic, top 3 weak spots with the
    misconception behind each, and a concrete revision plan until the exam date (which /learn and /review to
    run on which days). Save the report into the same file.
-6. Update `progress.md`, `mistakes.md` and the session log, then run `study log … --kind exam` once per topic
-   graded (Event log rule in `~/Study/CLAUDE.md`).
+6. Save mistakes and the session log, then run `study answer … --kind exam` once per topic graded (Memory rules in
+   `~/Study/CLAUDE.md`).

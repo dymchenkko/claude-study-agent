@@ -7,6 +7,7 @@
 !/.tools/
 !/docs/
 !/mistake-memory/
+!/student-memory/
 !/.github/
 
 # Downloaded models and llama.cpp, old semantic-search env, index and per-machine config
@@ -22,6 +23,10 @@
 .tools/bin/
 __pycache__/
 *.pyc
+
+# The student memory: private study data
+*.db
+*.db-*
 
 # OS and local settings
 .DS_Store

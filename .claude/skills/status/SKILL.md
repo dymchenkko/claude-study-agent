@@ -6,8 +6,8 @@ argument-hint: "[subject]"
 
 # Status dashboard
 
-Read `CLAUDE.md`, `syllabus.md`, `progress.md`, `mistakes.md` for the subject (or every subject folder in
-`~/Study` except `_template`). Show a compact table per subject:
+Read `CLAUDE.md` and run `~/Study/.tools/study memory <Subject>` for the subject (or every one in
+`~/Study/.tools/study list`). Show a compact table per subject:
 
 | Subject | Exam in | Topics started/total | Avg level | Due today | Overdue | Unfixed mistakes |
 

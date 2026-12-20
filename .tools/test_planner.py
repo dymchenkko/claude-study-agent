@@ -1,13 +1,13 @@
-"""Tests for the planner, events and links behind `study gui` / `study plan` / `study log`.
+"""Tests for the planner, answers and links behind `study gui` and `study plan`.
 Run: python3 .tools/test_planner.py"""
 
 import json
 import tempfile
 import unittest
-from datetime import datetime
 from pathlib import Path
 
 import planner
+import store
 import studydata as sd
 
 TODAY = "2026-11-07"
@@ -18,14 +18,16 @@ def progress(*rows):
     return HEAD + "".join(f"| {t} | {lv} | {last} | {nxt} | {iv} | |\n" for t, lv, last, nxt, iv in rows)
 
 
-def make_subject(root, name, rows, exam="", mistakes=(), extra=""):
+def make_subject(root, name, rows, exam="", mistakes=(), extra="", answers=()):
     folder = Path(root) / name
     (folder / "sessions").mkdir(parents=True)
     (folder / "CLAUDE.md").write_text(f"# Subject: {name}\n\n- **Course name / code:** x\n- **Exam date:** {exam}\n{extra}", encoding="utf-8")
-    (folder / "progress.md").write_text(progress(*rows), encoding="utf-8")
-    (folder / "mistakes.md").write_text(
-        "| Date | Topic | Question | My answer | Why | Source | Fixed? |\n|---|---|---|---|---|---|---|\n"
-        + "".join(f"| 2026-10-01 | {t} | q | a | w | s | |\n" for t in mistakes), encoding="utf-8")
+    with store.Memory(Path(root) / store.FILE) as m:
+        m.load([{"name": name, "answers": answers, "habits": [], "deadlines": [],
+                 "topics": [{"name": t, "level": lv, "last": last or None, "next": nxt or None, "interval": iv or None, "notes": []}
+                            for t, lv, last, nxt, iv in rows],
+                 "mistakes": [{"topic": t, "habit": None, "question": "q", "answer": "a", "why": "w", "source": "s",
+                               "guessed": False, "events": [{"day": "2026-10-01", "what": "wrong"}]} for t in mistakes]}])
     return folder
 
 
@@ -135,28 +137,6 @@ class Weight(unittest.TestCase):
 
 
 class Events(Tmp):
-    def test_import_once_and_only_with_started_topics(self):
-        topics = sd.parse_progress(progress(("A", 2, "2026-10-01", "2026-10-02", 1), ("B", 0, "", "", "")), TODAY)
-        self.assertFalse(sd.import_events(self.root, [t for t in topics if not t["last"]]))
-        self.assertFalse((self.root / "events.jsonl").exists())
-        self.assertTrue(sd.import_events(self.root, topics))
-        self.assertFalse(sd.import_events(self.root, topics))
-        events, bad = sd.read_events(self.root)
-        self.assertEqual((len(events), bad, events[0]["kind"], events[0]["ts"]), (1, 0, "import", "2026-10-01T00:00:00"))
-
-    def test_log_matches_topic_case_insensitively_and_flags_unknown(self):
-        topics = sd.parse_progress(progress(("Association class", 2, "2026-10-01", "2026-10-02", 1)), TODAY)
-        ev, warn = sd.log_event(self.root, topics, " association CLASS ", "recall", "correct", 3, 3, datetime(2026, 11, 7, 10))
-        self.assertEqual((ev["topic"], warn), ("Association class", None))
-        ev, warn = sd.log_event(self.root, topics, "Nope", "quiz", "wrong", 1, 1)
-        self.assertTrue(ev["unmatched"] and warn)
-        self.assertEqual(len(sd.read_events(self.root)[0]), 3)  # import + 2
-
-    def test_log_validates_kind_and_verdict(self):
-        self.assertRaises(ValueError, sd.log_event, self.root, [], "A", "import", "correct", 1, 1)
-        self.assertRaises(ValueError, sd.log_event, self.root, [], "A", "recall", "imported", 1, 1)
-        self.assertRaises(ValueError, sd.log_event, self.root, [], "A", "chat", "correct", 1, 1)
-
     def test_malformed_lines_are_counted(self):
         good = json.dumps({"ts": "2026-11-01T10:00:00", "topic": "A", "kind": "recall", "verdict": "correct"})
         events, bad = sd.parse_events(f"{good}\nnot json\n{{\"ts\": \"x\"}}\n\n[1]\n")
@@ -223,7 +203,7 @@ class Planner(Tmp):
 
     def test_two_reviews_then_a_lesson(self):
         make_subject(self.root, "PRI", [("Assoc class", 3, "2026-10-25", "2026-10-26", 1), ("Derived", 3, "2026-10-01", "2026-10-04", 3),
-                                        ("Fresh", 3, "2026-11-06", "2026-11-09", 3), ("New one", 0, "", "", "")], mistakes=["Assoc", "Assoc class"])
+                                        ("Fresh", 3, "2026-11-06", "2026-11-09", 3), ("New one", 0, "", "", "")], mistakes=["Assoc class", "Assoc class", "Assoc"])  # "Assoc" is no topic
         make_subject(self.root, "MUL", [("Bit depth", 1, "2026-10-05", "2026-10-06", 1), ("Sound", 0, "", "", "")])
         picks = self.plan()
         self.assertEqual([(p["subject"], p["topic"], p["kind"]) for p in picks],
@@ -254,10 +234,9 @@ class Planner(Tmp):
         self.assertEqual([p["subject"] for p in picks], ["Bbb", "Aaa", "Bbb"])
 
     def test_slip_on_a_diagram_subject_becomes_a_drawing(self):
-        f = make_subject(self.root, "PRI", [("Assoc", 2, "2026-11-01", "2026-11-02", 1)], extra="- **Diagrams:** UML\n")
-        (f / "events.jsonl").write_text("\n".join(json.dumps(e) for e in [
-            {"ts": "2026-11-01T10:00:00", "topic": "Assoc", "kind": "quiz", "verdict": "correct"},
-            {"ts": "2026-11-01T11:00:00", "topic": "Assoc", "kind": "drawing", "verdict": "wrong"}]) + "\n")
+        make_subject(self.root, "PRI", [("Assoc", 2, "2026-11-01", "2026-11-02", 1)], extra="- **Diagrams:** UML\n", answers=[
+            {"topic": "Assoc", "at": f"2026-11-01 {at}", "kind": kind, "verdict": verdict, "level": 2, "interval": 1}
+            for at, kind, verdict in (("10:00:00", "quiz", "correct"), ("11:00:00", "drawing", "wrong"))])
         p = self.plan()[0]
         self.assertEqual((p["kind"], p["reason"]), ("drawing", "Right in chat, wrong on your diagram"))
 
@@ -266,17 +245,16 @@ class Planner(Tmp):
         self.assertEqual(planner.today_plan(self.root, TODAY)["picks"], [])
 
     def test_saved_plan_is_stable_and_rebuild_keeps_done_picks(self):
-        f = make_subject(self.root, "S", [("Done today", 1, TODAY, "2026-11-08", 1), ("Old", 1, "2026-10-01", "2026-10-02", 1),
-                                          ("New", 0, "", "", "")])
+        make_subject(self.root, "S", [("Done today", 1, TODAY, "2026-11-08", 1), ("Old", 1, "2026-10-01", "2026-10-02", 1),
+                                      ("New", 0, "", "", "")])
         planner._save(self.root, TODAY, [planner._pick({"name": "S"}, {"topic": "Done today"}, "review", "r", 1)])
         plan = planner.today_plan(self.root, TODAY)
         self.assertEqual([(p["topic"], p["done"]) for p in plan["picks"]], [("Done today", True)])  # stable for the day
         plan = planner.today_plan(self.root, TODAY, rebuild=True)
         self.assertEqual([p["topic"] for p in plan["picks"]], ["Done today", "Old"])  # cap of 2 per subject
         self.assertEqual(planner.for_session(plan), [plan["picks"][1]])
-        (f / "progress.md").write_text("garbage", encoding="utf-8")
         (self.root / ".tools" / "today-plan.json").write_text("{bad", encoding="utf-8")
-        self.assertEqual(planner.today_plan(self.root, TODAY)["picks"], [])  # malformed: rebuilt
+        self.assertEqual([p["topic"] for p in planner.today_plan(self.root, TODAY)["picks"]], ["Old", "New"])  # malformed: rebuilt
 
     def links(self, folder, *pairs):
         (folder / "links.json").write_text(json.dumps([{"from": a, "to": b} for a, b in pairs]), encoding="utf-8")
@@ -334,13 +312,12 @@ class Planner(Tmp):
         self.assertEqual(planner.for_session(plan, subject="a"), [plan["picks"][0]])
 
 
-DEADLINES = "| Item | Kind | Date | Points | Got | Need | Notes |\n|---|---|---|---|---|---|---|\n"
-
-
 class Focus(Tmp):
     def deadlines(self, name, *rows):
-        (Path(self.root) / name / "deadlines.md").write_text(
-            DEADLINES + "".join(f"| {' | '.join(r)} |\n" for r in rows), encoding="utf-8")
+        with store.opened(self.root) as m:
+            for item, kind, day, points, got, need, notes in rows:
+                m.set_deadline(name, item, kind=kind, day=day or None, points=points and float(points) or None,
+                               got=float(got) if got else None, need=float(need) if need else None, notes=notes)
 
     def states(self):
         return [planner.subject_state(self.root, n, TODAY) for n in sd.subject_names(self.root)]
@@ -366,7 +343,7 @@ class Focus(Tmp):
         self.deadlines("B", ("Lab", "lab", "2026-11-08", "5", "", "", ""))
         self.assertEqual(planner.focus(self.states()), {})  # 13 days is past the homework window
 
-        self.deadlines("A", ("HW", "homework", "29.11.2026", "5", "", "", ""), ("HW soon", "homework", "2026-11-10", "5", "", "", ""))
+        self.deadlines("A", ("HW", "homework", "2026-11-29", "5", "", "", ""), ("HW soon", "homework", "2026-11-10", "5", "", "", ""))
         self.assertEqual(planner.focus(self.states())["A"]["item"], "HW soon")
 
     def test_exam_date_in_claude_md_counts(self):

@@ -6,7 +6,8 @@ argument-hint: "<subject> <topic>"
 
 # Learn a topic
 
-1. Resolve subject and topic. Read the subject's `CLAUDE.md`, `progress.md`, and run `~/Study/.tools/study patterns <Subject> --brief`.
+1. Resolve subject and topic. Read the subject's `CLAUDE.md` and run `~/Study/.tools/study memory <Subject> "<topic>"`
+   (leave the topic out for the whole subject: habits, open mistakes, what's due).
    If it has a **Diagrams** entry, diagram tasks follow the Diagrams rules in `~/Study/CLAUDE.md`.
 2. Find the topic in my materials. Run `~/Study/.tools/study search <Subject> "<topic in plain words>" -k 6`
    (meaning plus exact words, works across languages; cite the `(file loc)` it prints). Grep `converted/` only
@@ -20,8 +21,7 @@ argument-hint: "<subject> <topic>"
      match/sort, mini calculation — vary the type,
    - grade (✅/⚠️/❌), one-sentence feedback, adapt difficulty.
 5. **Close:** ask me to explain the whole topic in 3–4 sentences (teach-back). Grade it.
-6. Update memory as described in `~/Study/CLAUDE.md` (progress, mistakes, session log). New topic starts at
-   Level from the teach-back (❌→1, ⚠️→2, ✅→3), Interval 1, Next review tomorrow. Then log it with
-   `study log … --kind lesson` (plus `--kind drawing` if a diagram was graded), as in the Event log rule.
+6. Update memory as described in `~/Study/CLAUDE.md`: mistakes, session log, and `study answer … --kind lesson` with
+   the teach-back's verdict (plus `--kind drawing` if a diagram was graded). On a new topic it sets the first level.
 
 Stop any time I say stop — but always save memory first.

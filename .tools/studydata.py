@@ -1,14 +1,17 @@
-"""Reading and writing the study files for `study gui`, `study plan` and `study log`.
+"""Reading the study files: syllabus.md, the exam date and Reviews lines in a subject's CLAUDE.md (these two
+can also be set), sessions/ and links.json. Progress, mistakes, habits, answers and deadlines live in the
+student memory (store.py); the readers of their old files (progress.md, mistakes.md, deadlines.md,
+events.jsonl) are only for `study switch` and for checking `study export`.
 
-Standard library only, no agent. Covers progress.md, mistakes.md, syllabus.md, the exam-date and
-Reviews lines in a subject's CLAUDE.md, sessions/, events.jsonl and links.json. Pure functions take
-text; the few that touch disk take the subject folder.
+Standard library only, no agent. Pure functions take text; the few that touch disk take the subject folder.
 """
 
 import json
 import re
 from datetime import date, datetime
 from pathlib import Path
+
+import studytable
 
 DATE = re.compile(r"\b(\d{4}-\d{2}-\d{2})\b")
 SKIP_DIRS = {"_template", ".tools", ".claude", ".git"}
@@ -70,26 +73,29 @@ def same_topic(a, b):
 
 def table_rows(md, need):
     """Rows of the first markdown table whose header has every `need` column (prefix match),
-    as dicts keyed by the lower-cased header."""
-    lines = [l.strip() for l in md.splitlines()]
-    for i, line in enumerate(lines[:-1]):
-        if not line.startswith("|"):
-            continue
-        head = [c.lower() for c in _cells(line)]
-        if not all(any(h.startswith(n) for h in head) for n in need):
-            continue
-        rows = []
-        for row_line in lines[i + 2:]:
-            if not row_line.startswith("|"):
-                break
-            row = _cells(row_line)
-            rows.append({h: (row[k] if k < len(row) else "") for k, h in enumerate(head)})
-        return rows
-    return []
+    as dicts keyed by the lower-cased header. Unclear rows are left out (see studytable)."""
+    table = studytable.find(md, studytable.has(*need))
+    return table.records(lower=True) if table else []
 
 
-def _cells(line):
-    return [c.strip() for c in line.strip().strip("|").split("|")]
+# file -> what its table's columns must satisfy
+TABLES = {
+    "progress.md": studytable.has("topic", "level", "next review"),
+    "mistakes.md": studytable.has("topic", "fixed"),
+    "mistakes-archive.md": studytable.has("topic", "fixed"),
+    "patterns.md": studytable.has("id", "pattern"),
+    "deadlines.md": studytable.has("item", "date"),
+    "syllabus.md": lambda head: _is_topic_table(head),
+}
+
+
+def unclear_rows(folder):
+    """One warning per table row that can't be read for sure, so is skipped."""
+    folder = Path(folder)
+    return [f"{folder.name}/{name} line {r.number} is skipped: it has more cells than columns. "
+            "Write a | inside a cell as \\|"
+            for name, wanted in TABLES.items()
+            for t in studytable.find_all(_read(folder / name), wanted) for r in t.unclear]
 
 
 def _col(rec, prefix):
@@ -101,9 +107,16 @@ def _int(text):
     return int(m.group()) if m else None
 
 
+def overdue(nxt, today, resumed=None):
+    """Days past the next review, None when not due. After a resume, days count from the resume date, so a
+    resumed subject can't flood the plan."""
+    if not nxt or nxt > today:
+        return None
+    return days_between(max(nxt, resumed) if resumed and resumed <= today else nxt, today)
+
+
 def parse_progress(md, today, resumed=None):
-    """Topics in course order. `overdue` is days past Next review (None when not due). After a
-    resume, overdue days count from the resume date, so a resumed subject can't flood the plan."""
+    """Topics in course order."""
     topics = []
     for r in table_rows(md, ["topic", "level", "next review"]):
         name = _col(r, "topic")
@@ -111,11 +124,8 @@ def parse_progress(md, today, resumed=None):
             continue
         level = _int(_col(r, "level")) or 0
         nxt, last = _date(_col(r, "next review")), _date(_col(r, "last studied"))
-        overdue = None
-        if nxt and nxt <= today:
-            overdue = days_between(max(nxt, resumed) if resumed and resumed <= today else nxt, today)
         topics.append({
-            "topic": name, "level": level, "last": last, "next": nxt, "overdue": overdue,
+            "topic": name, "level": level, "last": last, "next": nxt, "overdue": overdue(nxt, today, resumed),
             "interval": _int(_col(r, "interval")), "notes": _col(r, "notes"),
         })
     return topics
@@ -135,30 +145,27 @@ def parse_mistakes(md):
     return out
 
 
+def _is_topic_table(head):
+    return studytable.has("source")(head) or studytable.has("topic", "exam")(head)
+
+
 def syllabus_rows(md):
     """Rows of EVERY topic table (a syllabus may split lectures and labs into two), as
     {"id", "topic", "sources", "exam"}; sources is None when the table has no such column. A topic table has
     a Sources column, or a Topic and an Exam one. The topic column can have any name ("Scenariusz / temat"):
     without a "Topic" it is the first that isn't #, Sources or Exam."""
-    rows, lines = [], [l.strip() for l in md.splitlines()]
-    i = 0
-    while i < len(lines) - 1:
-        head = [c.lower() for c in _cells(lines[i])] if lines[i].startswith("|") else []
+    rows = []
+    for table in studytable.find_all(md, _is_topic_table):
+        head = [h.lower() for h in table.head]
         col = {n: next((k for k, h in enumerate(head) if h.startswith(n)), None) for n in ("source", "topic", "exam")}
-        if col["source"] is None and (col["topic"] is None or col["exam"] is None):
-            i += 1
-            continue
         num = next((k for k, h in enumerate(head) if h in ("#", "id", "nr", "no")), None)
         name = col["topic"] if col["topic"] is not None else next(
             (k for k, h in enumerate(head) if k not in (col["source"], num) and not h.startswith("exam")), None)
-        i += 2
-        while i < len(lines) and lines[i].startswith("|"):
-            cells = _cells(lines[i])
-            get = lambda k: cells[k] if k is not None and k < len(cells) else ""  # noqa: E731
+        for row in table.rows:
+            get = lambda k: row.values[k] if k is not None else ""  # noqa: E731
             if get(name):
                 rows.append({"id": get(num), "topic": get(name), "exam": get(col["exam"]),
                              "sources": None if col["source"] is None else get(col["source"])})
-            i += 1
     return rows
 
 
@@ -240,7 +247,7 @@ def parse_exam(claude_md, today):
     return {"state": "unset", "days": None, "label": "exam date not set"}
 
 
-# ---------- deadlines.md: what earns points, and when ----------
+# ---------- deadlines.md ----------
 
 DEADLINE_KINDS = ("exam", "test", "homework", "lab")
 EU_DATE = re.compile(r"\b(\d{1,2})\.(\d{1,2})\.(\d{4})\b")
@@ -287,36 +294,6 @@ def parse_deadlines(md, today):
             "notes": _col(r, "notes").strip(),
         })
     return out
-
-
-def set_deadline_date(md, item, value):
-    """Set the Date cell of the row whose Item is `item` (exact, case-insensitive). Raises KeyError."""
-    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value or "") or not _valid_date(value):
-        raise ValueError("date must be YYYY-MM-DD")
-    lines = md.split("\n")
-    head = None
-    for i, line in enumerate(lines):
-        if not line.strip().startswith("|"):
-            head = None
-            continue
-        cells = _cells(line.strip())
-        if head is None:
-            low = [c.lower() for c in cells]
-            if any(c.startswith("item") for c in low) and any(c.startswith("date") for c in low):
-                head = low
-            continue
-        if set("".join(cells)) <= set("-: "):
-            continue
-        row = dict(zip(head, cells))
-        name = next((v for h, v in row.items() if h.startswith("item")), "")
-        if name.strip().casefold() == item.strip().casefold():
-            col = next(k for k, h in enumerate(head) if h.startswith("date"))
-            cells += [""] * (len(head) - len(cells))
-            cells[col] = value
-            indent = line[:len(line) - len(line.lstrip())]
-            lines[i] = indent + "| " + " | ".join(cells) + " |"
-            return "\n".join(lines)
-    raise KeyError(item)
 
 
 def parse_reviews(claude_md):
@@ -407,41 +384,6 @@ def parse_events(text):
 
 def read_events(folder):
     return parse_events(_read(Path(folder) / "events.jsonl"))
-
-
-def import_events(folder, topics):
-    """Seed events.jsonl from progress.md once: one import event per started topic, dated its Last
-    studied. Nothing is written when the file exists or no topic has been studied yet."""
-    path = Path(folder) / "events.jsonl"
-    started = [t for t in topics if t["last"]]
-    if path.exists() or not started:
-        return False
-    with path.open("w", encoding="utf-8") as f:
-        for t in sorted(started, key=lambda t: t["last"]):
-            f.write(json.dumps({"ts": f"{t['last']}T00:00:00", "topic": t["topic"], "kind": "import",
-                                "verdict": "imported", "level_after": t["level"],
-                                "interval_after": t["interval"]}, ensure_ascii=False) + "\n")
-    return True
-
-
-def log_event(folder, topics, topic, kind, verdict, level, interval, now=None):
-    """Append one event (after importing history if the file is new). Returns (event, warning)."""
-    if kind not in KINDS or kind == "import":
-        raise ValueError(f"kind must be one of {', '.join(k for k in KINDS if k != 'import')}")
-    if verdict not in VERDICTS or verdict == "imported":
-        raise ValueError("verdict must be correct, partly or wrong")
-    import_events(folder, topics)
-    known = {topic_key(t["topic"]): t["topic"] for t in topics}
-    name = known.get(topic_key(topic))
-    ev = {"ts": (now or datetime.now()).strftime("%Y-%m-%dT%H:%M:%S"), "topic": name or topic.strip(),
-          "kind": kind, "verdict": verdict, "level_after": level, "interval_after": interval}
-    warning = None
-    if not name:
-        ev["unmatched"] = True
-        warning = f"'{topic}' is not a topic in progress.md; logged anyway as unmatched"
-    with (Path(folder) / "events.jsonl").open("a", encoding="utf-8") as f:
-        f.write(json.dumps(ev, ensure_ascii=False) + "\n")
-    return ev, warning
 
 
 def slips(events):

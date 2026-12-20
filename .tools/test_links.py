@@ -9,6 +9,7 @@ import unittest
 from pathlib import Path
 
 import links
+import store
 import studydata as sd
 
 HEAD = "| Topic | Level | Last studied | Next review | Interval (d) | Notes |\n|---|---|---|---|---|---|\n"
@@ -132,7 +133,11 @@ class Command(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             folder, idx = Path(tmp) / "X", Path(tmp) / "index"
             folder.mkdir()
-            (folder / "progress.md").write_text(progress("W1 CIA", "W2 Models", "L1 Linux", "Orphan"))
+            (folder / "CLAUDE.md").write_text("# X\n")
+            with store.Memory(Path(tmp) / store.FILE) as m:
+                m.add_subject("X")
+                for name in ("W1 CIA", "W2 Models", "L1 Linux", "Orphan"):
+                    m.add_topic("X", name)
             (folder / "syllabus.md").write_text(SYLLABUS)
             (idx / "pdfs").mkdir(parents=True)
 
