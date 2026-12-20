@@ -7,6 +7,7 @@
 !/.tools/
 !/docs/
 !/mistake-memory/
+!/student-memory/
 !/.github/
 
 # Downloaded models and llama.cpp, old semantic-search env, index and per-machine config
@@ -19,6 +20,10 @@
 .tools/today-plan.json
 .tools/gui-state.json
 .tools/backup/
+
+# The student memory: private study data
+*.db
+*.db-*
 .tools/bin/
 __pycache__/
 *.pyc
