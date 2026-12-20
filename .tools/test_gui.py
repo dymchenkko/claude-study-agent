@@ -8,6 +8,7 @@ import unittest.mock
 from pathlib import Path
 
 import gui
+import store
 
 
 class SessionNotes(unittest.TestCase):
@@ -143,15 +144,47 @@ class Deadlines(unittest.TestCase):
                          [("Kolokwium 1", "test", "2026-11-29", 7, False), ("Sprawdzian 2", "test", None, None, False),
                           ("Lab 1", "homework", "2026-10-10", -43, True)])
 
-    def test_set_date_only_touches_that_row(self):
-        out = gui.sd.set_deadline_date(self.MD, "sprawdzian 2", "2026-12-13")
-        self.assertIn("| Sprawdzian 2 | test | 2026-12-13 | 40 |", out)
-        self.assertEqual(out.replace("2026-12-13", ""), self.MD.replace("| Sprawdzian 2 | test | | 40 | | | zjazd 6 |",
-                                                                        "| Sprawdzian 2 | test |  | 40 |  |  | zjazd 6 |"))
-        with self.assertRaises(KeyError):
-            gui.sd.set_deadline_date(self.MD, "Nope", "2026-12-13")
-        with self.assertRaises(ValueError):
-            gui.sd.set_deadline_date(self.MD, "Kolokwium 1", "13.12.2026")
+    def test_set_date_changes_only_the_date(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "BSI").mkdir()
+            (Path(tmp) / "BSI" / "CLAUDE.md").write_text("# BSI\n", encoding="utf-8")
+            with store.opened(tmp) as m:
+                m.set_deadline("BSI", "Sprawdzian 2", kind="test", points=40, notes="a | b")
+            self.assertTrue(store.set_deadline_date(tmp, "BSI", "sprawdzian 2", "2026-12-13"))
+            self.assertFalse(store.set_deadline_date(tmp, "BSI", "Nope", "2026-12-13"))
+            with self.assertRaises(ValueError):
+                store.set_deadline_date(tmp, "BSI", "Sprawdzian 2", "13.12.2026")
+            with store.opened(tmp) as m:
+                self.assertEqual([(d["item"], d["day"], d["points"], d["notes"]) for d in m.deadlines("BSI")],
+                                 [("Sprawdzian 2", "2026-12-13", 40, "a | b")])
+
+
+class Page(unittest.TestCase):
+    def test_overview_and_detail_come_from_the_memory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "Bio"
+            folder.mkdir()
+            (folder / "CLAUDE.md").write_text("# Bio\n", encoding="utf-8")
+            (folder / "syllabus.md").write_text("| # | Topic | Sources | Exam weight |\n|---|---|---|---|\n| 1 | Osmosis | a.pdf | high |\n"
+                                                "| 2 | Cells | a.pdf | low |\n", encoding="utf-8")
+            with store.opened(tmp) as m:  # a new subject starts with its syllabus
+                self.assertEqual([t["name"] for t in m.topics("Bio")], ["Osmosis", "Cells"])
+                m.answer("Bio", "Osmosis", "quiz", "correct", "2026-12-01")
+                m.add_mistake("Bio", "Osmosis", "q", "a", "w", day="2026-12-01")
+            detail = gui.subject_detail(tmp, "Bio", "2026-12-05")
+            self.assertEqual((detail["topics"][0]["overdue"], detail["topics"][0]["weight"], detail["warnings"]), (3, 3, []))
+            s, = gui.overview(tmp, "2026-12-05")["subjects"]
+            self.assertEqual((s["topics"], s["started"], s["due"], s["openMistakes"]), (2, 1, 1, 1))
+
+    def test_a_folder_that_needs_the_switch_says_so(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "Bio"
+            folder.mkdir()
+            (folder / "CLAUDE.md").write_text("# Bio\n", encoding="utf-8")
+            (folder / "progress.md").write_text("x", encoding="utf-8")
+            with self.assertRaisesRegex(store.NotSwitched, "study switch"):
+                gui.serve(tmp, open_browser=False)
+            self.assertFalse((Path(tmp) / store.FILE).exists())
 
 
 class TutorNote(unittest.TestCase):

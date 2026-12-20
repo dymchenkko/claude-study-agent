@@ -4,7 +4,8 @@ What a tutor knows about one student, in one local SQLite file: topics and their
 mistakes and what became of them, the habits behind them, dated notes and deadlines. Python standard library only:
 no server, no account, no packages.
 
-**Status:** being built. The app still uses the Markdown files in each subject folder.
+The study app keeps its memory in `study.db` in the study folder; the tutor reads and saves it with the `study` commands
+(`study memory`, `answer`, `mistake`, `habit`, `note`, `topic`, `deadline`, `undo`).
 
 ```python
 from memory import Memory
@@ -29,13 +30,16 @@ with Memory("study.db") as m:
 
 ## Moving existing files in, and out again
 
-`.tools/memory_files.py` translates between the Markdown study files and a memory. It never changes the files it reads.
+Earlier versions kept everything in Markdown tables. `study switch` moves them over once: it fills the database, reads
+everything back, and stops if a single row differs. The old files go to `.tools/backup/`.
 
 ```
-study import-memory --suggest matches.json            # mistakes whose topic name matches no topic: check this list
-study import-memory trial.db --matches matches.json   # fill a new memory, read everything back, report differences
-study export-memory trial.db some-folder              # the same data as Markdown again
+study switch                  # a trial: the report, and topics to check for mistakes that name none
+study switch --apply          # does it
+study export some-folder      # the way back: everything as the same Markdown files
 ```
+
+A subject is found by its folder name, so renaming a subject's folder makes it a new, empty subject.
 
 ## Boundaries
 

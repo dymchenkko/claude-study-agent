@@ -1,8 +1,9 @@
-"""Reading and writing the study files for `study gui`, `study plan` and `study log`.
+"""Reading the study files: syllabus.md, the exam date and Reviews lines in a subject's CLAUDE.md (these two
+can also be set), sessions/ and links.json. Progress, mistakes, habits, answers and deadlines live in the
+student memory (store.py); the readers of their old files (progress.md, mistakes.md, deadlines.md,
+events.jsonl) are only for `study switch` and for checking `study export`.
 
-Standard library only, no agent. Covers progress.md, mistakes.md, syllabus.md, the exam-date and
-Reviews lines in a subject's CLAUDE.md, sessions/, events.jsonl and links.json. Pure functions take
-text; the few that touch disk take the subject folder.
+Standard library only, no agent. Pure functions take text; the few that touch disk take the subject folder.
 """
 
 import json
@@ -106,9 +107,16 @@ def _int(text):
     return int(m.group()) if m else None
 
 
+def overdue(nxt, today, resumed=None):
+    """Days past the next review, None when not due. After a resume, days count from the resume date, so a
+    resumed subject can't flood the plan."""
+    if not nxt or nxt > today:
+        return None
+    return days_between(max(nxt, resumed) if resumed and resumed <= today else nxt, today)
+
+
 def parse_progress(md, today, resumed=None):
-    """Topics in course order. `overdue` is days past Next review (None when not due). After a
-    resume, overdue days count from the resume date, so a resumed subject can't flood the plan."""
+    """Topics in course order."""
     topics = []
     for r in table_rows(md, ["topic", "level", "next review"]):
         name = _col(r, "topic")
@@ -116,11 +124,8 @@ def parse_progress(md, today, resumed=None):
             continue
         level = _int(_col(r, "level")) or 0
         nxt, last = _date(_col(r, "next review")), _date(_col(r, "last studied"))
-        overdue = None
-        if nxt and nxt <= today:
-            overdue = days_between(max(nxt, resumed) if resumed and resumed <= today else nxt, today)
         topics.append({
-            "topic": name, "level": level, "last": last, "next": nxt, "overdue": overdue,
+            "topic": name, "level": level, "last": last, "next": nxt, "overdue": overdue(nxt, today, resumed),
             "interval": _int(_col(r, "interval")), "notes": _col(r, "notes"),
         })
     return topics
@@ -242,7 +247,7 @@ def parse_exam(claude_md, today):
     return {"state": "unset", "days": None, "label": "exam date not set"}
 
 
-# ---------- deadlines.md: what earns points, and when ----------
+# ---------- deadlines.md ----------
 
 DEADLINE_KINDS = ("exam", "test", "homework", "lab")
 EU_DATE = re.compile(r"\b(\d{1,2})\.(\d{1,2})\.(\d{4})\b")
@@ -289,28 +294,6 @@ def parse_deadlines(md, today):
             "notes": _col(r, "notes").strip(),
         })
     return out
-
-
-def set_deadline_date(md, item, value):
-    """Set the Date cell of the row whose Item is `item` (exact, case-insensitive). Raises KeyError."""
-    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value or "") or not _valid_date(value):
-        raise ValueError("date must be YYYY-MM-DD")
-    for table in studytable.find_all(md, TABLES["deadlines.md"]):
-        head = [h.lower() for h in table.head]
-        name, day = (next(k for k, h in enumerate(head) if h.startswith(p)) for p in ("item", "date"))
-        for row in table.rows:
-            if row.values[name].casefold() == item.strip().casefold():
-                lines = md.splitlines(keepends=True)
-                old = lines[row.number - 1]
-                cells = row.values[:day] + [value] + row.values[day + 1:]
-                indent = old[:len(old) - len(old.lstrip())]
-                lines[row.number - 1] = indent + studytable.line(cells) + old[len(old.rstrip("\r\n")):]
-                return "".join(lines)
-        for row in table.unclear:
-            if item.strip().casefold() in studytable.cells(row.raw)[name].casefold():
-                raise ValueError(f"deadlines.md, line {row.number}: this row has more cells than columns. "
-                                 "Write a | inside a cell as \\|")
-    raise KeyError(item)
 
 
 def parse_reviews(claude_md):
@@ -401,41 +384,6 @@ def parse_events(text):
 
 def read_events(folder):
     return parse_events(_read(Path(folder) / "events.jsonl"))
-
-
-def import_events(folder, topics):
-    """Seed events.jsonl from progress.md once: one import event per started topic, dated its Last
-    studied. Nothing is written when the file exists or no topic has been studied yet."""
-    path = Path(folder) / "events.jsonl"
-    started = [t for t in topics if t["last"]]
-    if path.exists() or not started:
-        return False
-    with path.open("w", encoding="utf-8") as f:
-        for t in sorted(started, key=lambda t: t["last"]):
-            f.write(json.dumps({"ts": f"{t['last']}T00:00:00", "topic": t["topic"], "kind": "import",
-                                "verdict": "imported", "level_after": t["level"],
-                                "interval_after": t["interval"]}, ensure_ascii=False) + "\n")
-    return True
-
-
-def log_event(folder, topics, topic, kind, verdict, level, interval, now=None):
-    """Append one event (after importing history if the file is new). Returns (event, warning)."""
-    if kind not in KINDS or kind == "import":
-        raise ValueError(f"kind must be one of {', '.join(k for k in KINDS if k != 'import')}")
-    if verdict not in VERDICTS or verdict == "imported":
-        raise ValueError("verdict must be correct, partly or wrong")
-    import_events(folder, topics)
-    known = {topic_key(t["topic"]): t["topic"] for t in topics}
-    name = known.get(topic_key(topic))
-    ev = {"ts": (now or datetime.now()).strftime("%Y-%m-%dT%H:%M:%S"), "topic": name or topic.strip(),
-          "kind": kind, "verdict": verdict, "level_after": level, "interval_after": interval}
-    warning = None
-    if not name:
-        ev["unmatched"] = True
-        warning = f"'{topic}' is not a topic in progress.md; logged anyway as unmatched"
-    with (Path(folder) / "events.jsonl").open("a", encoding="utf-8") as f:
-        f.write(json.dumps(ev, ensure_ascii=False) + "\n")
-    return ev, warning
 
 
 def slips(events):

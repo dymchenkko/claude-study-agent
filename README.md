@@ -120,11 +120,11 @@ flowchart LR
     B --> D{{"🧑‍🏫 Tutor<br>Claude Code skills"}}
     C --> D
     D -->|"/learn · /quiz · /exam"| E["📝 you answer"]
-    E --> F["progress.md<br>mistakes.md<br>sessions/"]
+    E --> F["study.db<br>levels, reviews,<br>mistakes, habits"]
     F -->|"what's due, what's weak"| D
 ```
 
-Everything the tutor knows about you is plain Markdown that you can read and edit. Your original files are never changed.
+Everything the tutor knows about you stays on your computer, in one SQLite file. `study memory <Subject>` shows it, and `study export <folder>` writes it all out as Markdown. Your original files are never changed.
 
 <details>
 <summary><b>Folder layout</b></summary>
@@ -138,17 +138,13 @@ Everything the tutor knows about you is plain Markdown that you can read and edi
   .tools/ocr.swift        ← OCR for scanned PDFs (macOS, Apple Vision)
   .tools/gui.py, gui/     ← `study gui`, the dashboard
   .tools/planner.py       ← today's picks and focus mode
-  mistake-memory/         ← mistakes, habits, fixed/archive rules (see its README)
+  study.db                ← what the tutor knows about you: levels, reviews, answers, mistakes, habits, deadlines
+  student-memory/         ← the code and rules behind study.db (see its README)
+  mistake-memory/         ← how mistakes, habits and fixes work (see its README)
   _template/              ← blank subject skeleton
   <Subject>/
     CLAUDE.md             ← course facts: exam date, format, lecturer emphasis
-    deadlines.md          ← graded items with dates and points: "Points at stake" and focus mode
     syllabus.md           ← topic map with sources
-    progress.md           ← level and next review date per topic
-    mistakes.md           ← mistakes still being worked on, and the misconception behind each
-    mistakes-archive.md   ← mistakes proven fixed; kept, never read whole
-    patterns.md           ← the habits behind your mistakes, with the dates that show them
-    events.jsonl          ← one line per graded activity: the timeline and "what moved"
     links.json            ← which topic builds on which (topic links, plan order)
     materials/            ← your originals (never modified)
     converted/            ← searchable text with page / slide / [timestamp] markers
@@ -227,12 +223,14 @@ Measured on an M2 Pro with a real 24-file course (432 passages). Each search sta
 ./.tools/study update                      # newest tools and skills (never touches your subjects)
 ./.tools/study plan                        # today's picks, the same list as the dashboard and /today
 ./.tools/study brief                       # focus, due reviews, weakest topic, next deadline (shown when Claude Code starts)
-./.tools/study tidy all                    # move proven-fixed mistakes to mistakes-archive.md (dry run; add --apply)
-./.tools/study mistakes "Biology" osmosis  # archived mistakes on a topic (--restore N brings one back)
-./.tools/study patterns "Biology"          # the habits behind your mistakes (--match, --new, --suggest)
+./.tools/study memory "Biology"            # what the tutor knows about you (add a topic for its notes and mistakes)
+./.tools/study undo                        # take back the last save
+./.tools/study export ~/Desktop/my-study   # everything as readable Markdown
 ./.tools/study list                        # your subjects
-./.tools/study log "Biology" --topic "Osmosis" --kind recall --verdict correct --level 3 --interval 7
+./.tools/study answer "Biology" "Osmosis" --kind recall --verdict correct   # sets the next review
 ```
+
+**Upgrading from Markdown progress files** (`progress.md`, `mistakes.md`, …): run `study switch` once to see a trial, then `study switch --apply`. It checks that every row arrived and keeps the old files in `.tools/backup/`.
 
 Optional: `alias study=~/Study/.tools/study`.
 </details>
@@ -319,7 +317,7 @@ AI-written quiz questions are often wrong or give the answer away, and AI tutors
 
 Each topic has a level and a review interval on the ladder 1 → 3 → 7 → 16 → 35 days. A correct recall moves it one step up; a miss sends it back to 1 day. `/today` and `/review` start with whatever is due.
 
-Mistakes have their own rules, because a corrected mistake often comes back a week later. Each mistake is linked to the habit behind it (`patterns.md`, e.g. "reads multiplicity from the wrong end, seen 3×"), so the tutor teaches the root cause rather than one answer. Re-checks use a fresh example with the same trap, never the old question. A mistake counts as fixed only after 2 correct answers on different later days, the last one at least a week after the mistake. Two weeks after that, `study tidy` moves it to `mistakes-archive.md`, so the file the tutor reads every session holds only what you still need to work on. The full design is in [mistake-memory/README.md](mistake-memory/README.md).
+Mistakes have their own rules, because a corrected mistake often comes back a week later. Each mistake is linked to the habit behind it (e.g. "reads multiplicity from the wrong end, seen 3×"), so the tutor teaches the root cause rather than one answer. Re-checks use a fresh example with the same trap, never the old question. A mistake counts as fixed only after 2 correct answers on different later days, the last one at least a week after the mistake. From then on the tutor no longer reads it, so each session starts with only what you still need to work on. If it returns, it is recognised. The full design is in [mistake-memory/README.md](mistake-memory/README.md).
 </details>
 
 ## 🗺️ Roadmap

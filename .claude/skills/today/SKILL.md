@@ -24,33 +24,30 @@ Today's plan is shared with the Plan tab of `study gui`, so both always show the
 ## Pick flow (one pick at a time, in order, across subjects)
 
 For each pick:
-1. Read that pick's subject files: `CLAUDE.md`, `progress.md`, the latest file in `sessions/`, and run
-   `~/Study/.tools/study patterns <Subject> --brief` (open habits and mistakes; don't read `mistakes.md` whole).
+1. Read that pick's `CLAUDE.md` and the latest file in `sessions/`, and run `~/Study/.tools/study memory <Subject>`
+   (once per subject) and `~/Study/.tools/study memory <Subject> "<topic>"`.
    If it has a **Diagrams** entry, diagram tasks follow the Diagrams rules in `~/Study/CLAUDE.md`.
 2. Do the pick (~5 min), following the teaching rules:
    - `review`: up to 3 short recall questions on that topic only, unfixed mistakes first (as in /review).
    - `lesson`: start the topic as in /learn, small: one idea, one micro-task, grade, adapt.
    - `drawing`: one drawing task on that topic in draw.io (the chat answers were right, the diagram slipped).
-3. Save right away, before moving on: `progress.md`, `mistakes.md`, append to `sessions/<today>.md` of that
-   pick's subject, and `study log` (Event log rule in `~/Study/CLAUDE.md`). A pick counts as done when its
-   topic's Last studied is today, so stopping early loses nothing.
+3. Save right away, before moving on: mistakes and the answer (`study mistake …`, `study answer …`, Memory rules in
+   `~/Study/CLAUDE.md`), and append to `sessions/<today>.md` of that pick's subject. A pick counts as done once its
+   topic has an answer today, so stopping early loses nothing.
 
 **Finish (≈2 min, once at the end):** one exam-style question on the finished pick where I scored best.
-Log it like the rest (it is a recall on that topic). Then run `~/Study/.tools/study tidy all --apply --quiet`
-(moves proven-fixed mistakes to the archive; say one line only if it moved something). End with: what
+Save it like the rest (it is a recall on that topic). End with: what
 improved, what's due tomorrow, and a one-line suggestion for next time.
 
 ## Classic flow (one subject, no picks)
 
-1. Read the subject's `CLAUDE.md`, `progress.md` and the latest file in `sessions/`, and run
-   `~/Study/.tools/study patterns <Subject> --brief`.
+1. Read the subject's `CLAUDE.md` and the latest file in `sessions/`, and run `~/Study/.tools/study memory <Subject>`.
    If its reviews are paused, skip the warm-up.
 2. Plan in 3 lines max, e.g. `Warm-up: 3 reviews · Main: <topic> · Finish: 1 exam-style question`.
 3. **Warm-up (≈3 min):** up to 3 due items (Next review ≤ today), unfixed mistakes first. One question at a time.
 4. **Main (≈10 min):** continue the topic from the last session log, or the next unstarted topic in
    `syllabus.md`. Follow the teaching rules in `~/Study/CLAUDE.md`: explain small → micro-task → grade → adapt.
 5. **Finish (≈2 min):** one exam-style question on today's main topic.
-6. Update `progress.md`, `mistakes.md`, write `sessions/<today>.md` (append if it exists) and run `study log`.
-   Then run `~/Study/.tools/study tidy <Subject> --apply --quiet`. End with: what improved, what's due tomorrow, and a one-line suggestion for next time.
+6. Save mistakes and answers, and write `sessions/<today>.md` (append if it exists). End with: what improved, what's due tomorrow, and a one-line suggestion for next time.
 
 If `syllabus.md` has no topics yet, tell me to run `/ingest <subject>` first (or offer to run it).

@@ -2,7 +2,7 @@
 
 No LLM. Every topic gets a vector, its pages' embeddings averaged, taken from the semantic index
 (.tools/index/<Subject>/) that `study search` already uses:
-  1. progress.md topic -> its syllabus.md row (same leading id like "W3", same words, or same position)
+  1. topic -> its syllabus.md row (same leading id like "W3", same words, or same position)
   2. the row's Sources ("wyklad_1 p.13-19; Lecture.mp4 [00:01:00]-[00:06:03]") -> index chunks
   3. no row, or no chunk found -> the top chunks a search for the topic name returns (starts the model)
 Two topics whose pages mostly overlap (Jaccard >= 0.5, e.g. grammar points taught on the same pages)
@@ -18,6 +18,7 @@ import re
 import unicodedata
 from pathlib import Path
 
+import store
 import studydata as sd
 
 MIN_SIM, MAX_LINKS, SEARCH_K, SAME_PAGES = 0.35, 2, 6, 0.5
@@ -254,11 +255,11 @@ def merge(existing_text, new_pairs):
 
 
 def cmd_links(folder, idx, write=False, replace=False, min_sim=MIN_SIM, max_links=MAX_LINKS, engine_factory=None):
-    from datetime import date
     folder = Path(folder)
-    topics = sd.parse_progress(sd._read(folder / "progress.md"), date.today().isoformat())
+    with store.opened(folder.parent) as m:
+        topics = [{"topic": t["name"]} for t in m.topics(folder.name)]
     if len(topics) < 2:
-        raise SystemExit(f"{folder.name}/progress.md has fewer than 2 topics: nothing to link.")
+        raise SystemExit(f"{folder.name} has fewer than 2 topics: nothing to link.")
     if not any(Path(idx).rglob("*.json")):
         raise SystemExit(f"No search index for {folder.name}. Run: study index {folder.name}")
     if engine_factory is None:

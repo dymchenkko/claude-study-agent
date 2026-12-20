@@ -2,12 +2,14 @@
 Run: python3 .tools/test_memory_files.py"""
 
 import json
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
 import memory_files as mf
+import store
 import studytable
 from memory import Memory
 
@@ -60,6 +62,10 @@ class Base(unittest.TestCase):
     def load(self, matches=()):
         return mf.import_files(self.root, self.db, matches, TODAY)
 
+    def export(self, folder):
+        with Memory(self.db) as m:
+            return mf.export_files(m, folder)
+
 
 class Import(Base):
     def test_everything_arrives_and_the_files_stay_untouched(self):
@@ -111,31 +117,35 @@ class Import(Base):
     def test_a_match_to_an_unknown_topic_stops_the_import(self):
         with self.assertRaises(ValueError):
             self.load([{"subject": "Net", "mistakes_say": "L1 SSH", "topic": "Nope"}])
-        self.assertFalse(self.db.exists())
 
-    def test_never_overwrites_and_leaves_nothing_after_a_failure(self):
+    def test_never_loads_a_subject_twice(self):
         self.load()
         with self.assertRaises(ValueError):
             self.load()
-        self.db.unlink()
-        self.put("progress.md", table(mf.PROGRESS, ["A", 9, "", "", "", ""]))
-        with self.assertRaises(ValueError):
-            self.load()
-        self.assertFalse(self.db.exists())
 
     def test_remarks_name_what_does_not_carry_over(self):
         self.put("progress.md", (self.folder / "progress.md").read_text(encoding="utf-8")
                  + "| L4 a|b | 1 | 2026-12-01 | 2026-12-02 | 1 | x |\n\nRemember the lab coat.\n")
-        report = "\n".join(self.load()[0])
-        self.assertIn("is skipped", report)
-        self.assertIn("text outside the table", report)
+        report, ok = self.load()
+        self.assertFalse(ok)  # a row that can't be read for sure must be fixed first
+        self.assertIn("is skipped", "\n".join(report))
+        self.assertIn("text outside the table", "\n".join(report))
+
+    def test_the_first_mistakes_format(self):
+        self.put("mistakes.md", table(["Date", "Topic", "Question (short)", "My answer", "Why it was wrong", "Source", "Fixed?"],
+                                      ["2026-11-01", "L2 Nmap", "q", "a", "w", "s", "✅ 2026-11-04"],
+                                      ["2026-11-01", "L3 Web", "q", "a", "w", "s", ""]))
+        report, ok = self.load()
+        self.assertTrue(ok, report)
+        with Memory(self.db) as m:
+            self.assertEqual([x["topic"] for x in m.mistakes("Net", only_open=True)], ["L3 Web"])
 
 
 class Export(Base):
     def test_a_second_trip_gives_the_same_memory(self):
         self.load()
         out = self.tmp / "out"
-        mf.export_files(self.db, out)
+        self.export(out)
         (out / "Net" / "CLAUDE.md").write_text("x", encoding="utf-8")
         again = self.tmp / "again.db"
         self.assertTrue(mf.import_files(out, again, (), TODAY)[1])
@@ -148,7 +158,72 @@ class Export(Base):
     def test_never_writes_into_a_used_folder(self):
         self.load()
         with self.assertRaises(ValueError):
-            mf.export_files(self.db, self.root)
+            self.export(self.root)
+
+
+class Switch(Base):
+    def switch(self, **kw):
+        return mf.switch(self.root, (), today=TODAY, **kw)
+
+    def tree(self):
+        return {str(p.relative_to(self.root)): p.read_bytes() for p in self.root.rglob("*") if p.is_file()}
+
+    def test_the_trial_changes_nothing(self):
+        before = self.tree()
+        self.assertTrue(self.switch()[1])
+        self.assertEqual(self.tree(), before)
+
+    def test_apply_moves_everything_and_keeps_a_backup(self):
+        old = {n: t for n, t in self.files().items() if n in store.OLD_FILES}
+        with self.assertRaises(store.NotSwitched):
+            store.load(self.root, "Net", TODAY)
+        report, ok = self.switch(apply=True)
+        self.assertTrue(ok, report)
+        backup = self.root / ".tools/backup/before-database-2026-12-20/Net"
+        self.assertEqual({p.name: p.read_bytes() for p in backup.iterdir()}, old)
+        self.assertEqual(store.old_files(self.folder), [])
+        self.assertEqual(sorted(p.name for p in self.root.iterdir()), [".tools", "Net", store.FILE])
+        data = store.load(self.root, "Net", TODAY)
+        self.assertEqual([(t["level"], t["open"]) for t in data["topics"]], [(3, 0), (2, 1), (0, 0)])
+        self.assertIn("Nothing to switch", self.switch(apply=True)[0][0])
+
+    def test_a_problem_leaves_everything_as_it_was(self):
+        before = self.tree()
+        with mock.patch.object(mf, "import_files", return_value=(["bad"], False)):
+            self.assertFalse(self.switch(apply=True)[1])
+        with mock.patch.object(mf.os, "replace", side_effect=OSError("disk full")), self.assertRaises(OSError):
+            self.switch(apply=True)
+        self.assertEqual({k: v for k, v in self.tree().items() if not k.startswith(".tools")}, before)
+
+    def test_a_file_changed_meanwhile_stops_it(self):
+        real = mf.import_files
+
+        def slow(*args):
+            out = real(*args)
+            self.put("progress.md", "something new")
+            return out
+        with mock.patch.object(mf, "import_files", slow), self.assertRaisesRegex(ValueError, "changed during"):
+            self.switch(apply=True)
+        self.assertFalse((self.root / store.FILE).exists())
+        self.assertEqual((self.folder / "progress.md").read_text(), "something new")
+
+    def test_a_subject_that_arrives_later_joins_the_others(self):
+        self.switch(apply=True)
+        with store.opened(self.root) as m:
+            m.note("Net", "L3 Web", "after the switch")
+        shutil.copytree(self.folder, self.root / "Old")
+        self.folder = self.root / "Old"
+        self.put("progress.md", table(mf.PROGRESS, ["Kana", 1, "2026-12-01", "2026-12-02", 1, ""]))
+        self.assertTrue(self.switch(apply=True)[1])
+        with store.opened(self.root) as m:
+            self.assertEqual(m.subjects(), ["Net", "Old"])
+            self.assertEqual(m.notes("Net", "L3 Web")[0]["text"], "after the switch")
+            self.assertEqual([t["name"] for t in m.topics("Old")], ["Kana"])
+
+    def test_old_files_written_afterwards_are_reported(self):
+        self.switch(apply=True)
+        self.put("mistakes.md", "by an old chat")
+        self.assertIn("mistakes.md", store.load(self.root, "Net", TODAY)["warnings"][0])
 
 
 class SplitNotes(unittest.TestCase):

@@ -80,6 +80,14 @@ class Names(Base):
     def test_polish_letters_ignore_case(self):
         self.assertEqual(self.m.answer("Biology", "ŁAŃCUCH  oddechowy", "quiz", "correct")["name"], "Łańcuch oddechowy")
 
+    def test_the_beginning_of_one_topic_is_enough(self):
+        self.m.add_topic("Biology", "Krebs cycle (mitochondria)")
+        self.assertEqual(self.m.topic("Biology", "krebs cycle")["name"], "Krebs cycle (mitochondria)")
+        self.assertEqual(self.m.topic("Biology", "Osmosis")["name"], "Osmosis")  # the full name wins over a longer one
+        for name in ("Kre", "", "Cycle"):
+            with self.assertRaises(sm.UnknownName):
+                self.m.topic("Biology", name)
+
     def test_adding_twice_changes_nothing(self):
         self.m.add_subject("BIOLOGY")
         self.m.add_topic("Biology", "osmosis")
@@ -108,19 +116,37 @@ class Mistakes(Base):
         self.m.wrong_again(n, "2026-11-15")
         self.assertEqual((self.only()["checks"], self.only()["open"]), ([], True))
 
-    def test_archive_and_a_return_that_waits_longer(self):
+    def test_a_return_after_a_quiet_time_counts_and_then_waits_longer(self):
         n = self.mistake()
         self.m.passed_check(n, "2026-11-03")
         self.m.passed_check(n, "2026-11-08")
-        self.assertEqual(self.m.archive_fixed("Biology", "2026-11-21"), [])
-        self.assertEqual(self.m.archive_fixed("Biology", "2026-11-22"), [n])
         self.assertEqual(self.m.mistakes("Biology", only_open=True), [])
-        self.m.wrong_again(n, "2026-12-01")
-        self.assertEqual((self.only()["returned"], self.only()["open"], self.only()["archived"]), (1, True, False))
-        self.m.passed_check(n, "2026-12-03")
-        self.m.passed_check(n, "2026-12-08")
-        self.assertEqual(self.m.archive_fixed("Biology", "2026-12-22"), [])
-        self.assertEqual(self.m.archive_fixed("Biology", "2027-01-12"), [n])
+        self.assertFalse(self.m.wrong_again(n, "2026-11-21"))  # 13 quiet days: one more try, not a return
+        self.m.undo()
+        self.assertTrue(self.m.wrong_again(n, "2026-11-22"))
+        self.assertEqual((self.only()["returned"], self.only()["open"], self.only()["checks"]), (1, True, []))
+        self.m.passed_check(n, "2026-11-24")
+        self.m.passed_check(n, "2026-11-29")
+        self.assertFalse(self.m.wrong_again(n, "2027-01-02"))
+        self.m.undo()
+        self.assertTrue(self.m.wrong_again(n, "2027-01-03"))  # 35 days
+
+    def test_a_guess_is_no_check(self):
+        n = self.mistake()
+        self.m.passed_check(n, "2026-11-08")
+        self.m.only_guessed(n, "2026-11-08")
+        self.assertEqual(self.only()["checks"], [])
+        with self.assertRaises(ValueError):
+            self.m.only_guessed(n, "2026-11-08")
+        self.m.passed_check(n, "2026-11-09")
+        self.assertEqual(self.only()["checks"], ["2026-11-09"])
+
+    def test_a_renamed_topic_keeps_its_history(self):
+        self.mistake()
+        self.m.rename_topic("Biology", "osmosis", "Osmosis and tonicity")
+        self.assertEqual(self.only()["topic"], "Osmosis and tonicity")
+        with self.assertRaises(ValueError):
+            self.m.rename_topic("Biology", "Osmosis and tonicity", "Osmosis in plants")
 
     def test_text_is_kept_as_it_is(self):
         text = "P(A|B) \\| `x | y`\nnext 'line' \"x\"; DROP TABLE topic;--"
@@ -186,6 +212,9 @@ class Saving(Base):
                  lambda: self.mistake(topic="Osmosis in plants"),
                  lambda: self.m.wrong_again(n, "2026-11-02"),
                  lambda: self.m.passed_check(n, "2026-11-03"),
+                 lambda: self.m.only_guessed(n, "2026-11-03"),
+                 lambda: self.m.rename_topic("Biology", "Osmosis", "Osmosis, again"),
+                 lambda: self.m.rename_topic("Biology", "Osmosis, again", "Osmosis"),
                  lambda: self.m.link_mistake(n, "Osmosis in plants", "P1"),
                  lambda: self.m.tried("Biology", "P1", "table"),
                  lambda: self.m.note("Biology", "Osmosis", "hello"),

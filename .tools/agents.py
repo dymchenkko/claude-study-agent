@@ -32,17 +32,17 @@ TUTOR_MODEL = os.environ.get("STUDY_TUTOR_MODEL", "sonnet")
 NOTE = (
     "The student is using the study dashboard, a web page, not the terminal. Replies are shown as "
     "Markdown. The subject open on the page is {subject}: use it unless the student names another. "
-    "Ask questions in plain text (no option pickers). Keep updating progress.md, mistakes.md and "
-    "sessions/ as usual. A note in parentheses starting \"How I answered:\" at the end of a message comes "
+    "Ask questions in plain text (no option pickers). Keep saving answers and mistakes (study answer, "
+    "study mistake) and sessions/ as usual. A note in parentheses starting \"How I answered:\" at the end of a message comes "
     "from the page (a guess button, typing time); the [[knew-or-guessed]] line shows two buttons (the "
     "How sure I was rule in CLAUDE.md). You may use the student's Chrome (Claude in Chrome) to look at pages, but do "
     "not submit, post or change anything there unless the student asks for that exact action.\n"
-    "Right now it is {now} (the student's local time). Notes, progress.md and chat transcripts were written "
+    "Right now it is {now} (the student's local time). Notes and chat transcripts were written "
     "on earlier days: words like today, this morning, yesterday, dziś, rano or wczoraj in them mean the date "
     "of that file or entry, not today. Say the real day (\"yesterday morning\", \"on 22.11\") when you refer "
     "to them, and write absolute dates in anything you save.\n"
     "Every tool call re-sends this whole chat and uses up the student's limit, so work lean: read each file "
-    "at most once per chat and reuse what you already read (reread progress.md only to edit it); find "
+    "at most once per chat and reuse what you already read; find "
     "pages with `study search` or Grep and read just those lines (Read with offset/limit), never a whole "
     "converted lecture; open a screenshot only when the student points you to it."
 )
@@ -62,7 +62,7 @@ VOICE = (
     "line and say \"look at the screen\"; keep the spoken part short. Citations stay in parentheses: they are "
     "shown, not read.\n"
     "This replaces the length and task rules of CLAUDE.md for spoken turns. Everything else still holds: ground "
-    "answers in the materials, grade honestly, update progress.md, mistakes.md and the session log."
+    "answers in the materials, grade honestly, save answers, mistakes and the session log."
 )
 
 
@@ -75,9 +75,14 @@ LABELS = {"Grep": "Searching your lectures", "Glob": "Searching your lectures",
           "Read": "Reading your materials", "Edit": "Saving notes", "Write": "Saving notes"}
 
 
+SAVES = re.compile(r"study (answer|mistake|habit|note|topic|deadline|undo)\b")
+
+
 def _label(name, args):
     if name == "Bash" and " search " in str(args.get("command", "")):
         return "Searching your lectures"
+    if name == "Bash" and SAVES.search(str(args.get("command", ""))):
+        return "Saving notes"
     if name.startswith("mcp__claude-in-chrome__"):
         return "Looking in Chrome"
     return LABELS.get(name, "Working")

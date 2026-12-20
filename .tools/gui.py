@@ -24,10 +24,11 @@ import agents
 import links as topic_links
 import planner
 import semantic
+import store
 import studydata as sd
 import voice
-from studydata import (days_between, parse_exam, parse_mistakes, parse_progress, session_notes,  # noqa: F401
-                       subject_names, table_rows)
+from studydata import (days_between, parse_exam, session_notes,  # noqa: F401
+                       subject_names)
 
 PAGE = Path(__file__).resolve().parent / "gui" / "index.html"
 RHYTHM_DAYS = 42
@@ -39,15 +40,12 @@ def subject_detail(root, name, today):
     folder = Path(root) / name
     claude = sd._read(folder / "CLAUDE.md")
     reviews = sd.parse_reviews(claude)
-    topics = parse_progress(sd._read(folder / "progress.md"), today, reviews["resumed"])
-    mistakes = parse_mistakes(sd._read(folder / "mistakes.md"))
+    data = store.load(root, name, today, reviews["resumed"])
+    topics, mistakes, events = data["topics"], data["mistakes"], data["events"]
     syllabus = sd.parse_syllabus(sd._read(folder / "syllabus.md"))
-    events, bad = sd.read_events(folder)
     _, warnings = sd.read_links(folder, topics)
-    warnings += sd.unclear_rows(folder)
+    warnings += data["warnings"]
     slipping = sd.slips(events)
-    if bad:
-        warnings.append(f"{bad} line(s) in events.jsonl could not be read and were skipped")
     for t in topics:
         t["slip"] = sd.topic_key(t["topic"]) in slipping
         t["weight"] = sd.topic_weight(t["topic"], syllabus)
@@ -66,7 +64,6 @@ def subject_detail(root, name, today):
         "hasLinksFile": (folder / "links.json").exists(),
         "linksReady": semantic.installed(),
         "moved": sd.what_moved(events),
-        "unlogged": sd.unlogged(topics, events) if events else 0,
         "hasEvents": bool(events),
         "warnings": warnings,
     }
@@ -82,7 +79,7 @@ def subject_summary(detail):
         "topics": len(topics),
         "started": sum(1 for t in topics if t["level"] > 0 or t["last"]),
         "due": sum(1 for t in topics if t["overdue"] is not None),
-        "openMistakes": sum(1 for m in mistakes if not m["fixed"]),
+        "openMistakes": sum(1 for m in mistakes if m["open"]),
         "paused": detail["reviews"]["paused"],
         "pausedSince": detail["reviews"]["since"],
         "sessionDays": detail["sessionDays"],
@@ -163,13 +160,6 @@ def overview(root, today, rebuild=False):
             "plan": planner.today_plan(root, today, rebuild, states=states),
             "focus": [dict(f, subject=n) for n, f in sorted(focus.items(), key=lambda kv: kv[1]["days"])],
             "stakes": planner.stakes(states)}
-
-
-def import_history(root, today):
-    """First start: seed each subject's events.jsonl from progress.md (only once, see studydata)."""
-    for n in subject_names(root):
-        folder = Path(root) / n
-        sd.import_events(folder, parse_progress(sd._read(folder / "progress.md"), today))
 
 
 # ---------- chat transcripts ----------
@@ -387,12 +377,8 @@ def make_handler(root, token):
                 if path == "/api/exam":
                     sd.write_exam(root / subject, body.get("value"))
                 elif path == "/api/deadline":
-                    f = root / subject / "deadlines.md"
-                    try:
-                        md = sd.set_deadline_date(sd._read(f), str(body.get("item", "")), str(body.get("date", "")))
-                    except KeyError:
-                        return self._json({"error": "no such item in deadlines.md"}, 404)
-                    f.write_text(md, encoding="utf-8")
+                    if not store.set_deadline_date(root, subject, str(body.get("item", "")), str(body.get("date", ""))):
+                        return self._json({"error": "no such deadline"}, 404)
                 else:
                     action = body.get("action")
                     if action not in ("pause", "resume"):
@@ -432,8 +418,8 @@ def make_handler(root, token):
             subject = parse_qs(urlparse(self.path).query).get("subject", [""])[0]
             vocab = ""
             if subject in subject_names(root):  # the course's own terms help whisper spell them
-                topics = parse_progress(sd._read(root / subject / "progress.md"), date.today().isoformat())
-                vocab = ", ".join(t["topic"] for t in topics)
+                with store.opened(root) as m:
+                    vocab = ", ".join(t["name"] for t in m.topics(subject))
             try:
                 text = whisper.transcribe(self.rfile.read(length), self.headers.get("Content-Type", ""), vocab)
             except (ValueError, OSError, subprocess.TimeoutExpired) as e:
@@ -540,7 +526,8 @@ def handover(recent, keep=4, chars=1200):
 
 def serve(root, port=0, open_browser=True):
     token = secrets.token_urlsafe(16)
-    import_history(Path(root), date.today().isoformat())
+    with store.opened(root):  # stops here, with the reason, when the study folder still needs `study switch`
+        pass
     handler = make_handler(Path(root), token)
     server = ThreadingHTTPServer(("127.0.0.1", port), handler)
     server.daemon_threads = True

@@ -10,6 +10,7 @@ Each saving method saves everything or nothing, and `undo` takes the last one ba
 
 import difflib
 import json
+import re
 import sqlite3
 from contextlib import contextmanager
 from datetime import date, datetime, timedelta
@@ -23,7 +24,7 @@ DEADLINE_KINDS = ("exam", "test", "homework", "lab")
 FIRST_LEVEL = {"wrong": 1, "partly": 2, "correct": 3}
 # research behind these: mistake-memory/research.md
 FIXED_CHECKS, FIXED_DAYS = 2, 7     # 2 checks on different days, the last a week or more after the mistake
-QUIET_DAYS, QUIET_RETURNED = 14, 35  # then this long without trouble before it is archived
+QUIET_DAYS, QUIET_RETURNED = 14, 35  # then this long without trouble: after that it counts as coming back
 
 SCHEMA = """
 CREATE TABLE subject (
@@ -60,7 +61,7 @@ CREATE TABLE mistake (
 CREATE TABLE mistake_event (
   id INTEGER PRIMARY KEY, mistake_id INTEGER NOT NULL REFERENCES mistake(id),
   day TEXT CHECK (day IS date(day)),
-  what TEXT NOT NULL CHECK (what IN ('wrong','check','archived','came back')));
+  what TEXT NOT NULL CHECK (what IN ('wrong','check','guess','archived','came back')));
 CREATE TABLE deadline (
   id INTEGER PRIMARY KEY, subject_id INTEGER NOT NULL REFERENCES subject(id),
   item TEXT NOT NULL CHECK (item <> ''), key TEXT NOT NULL,
@@ -124,9 +125,15 @@ def _mistake_state(events):
     checks = sorted({e["day"] for e in events if e["what"] == "check" and e["day"] and (not last or e["day"] > last)})
     returned = sum(e["what"] == "came back" for e in events)
     fixed = len(checks) >= FIXED_CHECKS and (not last or _gap(last, checks[-1]) >= FIXED_DAYS)
-    archived = next((e["what"] == "archived" for e in reversed(events) if e["what"] != "check"), False)
+    archived = next((e["what"] == "archived" for e in reversed(events) if e["what"] not in ("check", "guess")), False)
     return {"wrong": sorted(wrong), "last_wrong": last, "checks": checks, "returned": returned, "fixed": fixed,
             "archived": archived, "open": not archived and not fixed}
+
+
+def _stayed_fixed(state, day):
+    """Fixed, and then quiet long enough that the same mistake now is a return, not one more try."""
+    return state["archived"] or state["fixed"] and _gap(state["checks"][-1], day) >= (
+        QUIET_RETURNED if state["returned"] else QUIET_DAYS)
 
 
 def _habit_state(wrong, checks, open_count):
@@ -242,13 +249,14 @@ class Memory:
         return last[0]["label"] if last else None
 
     def load(self, subjects):
-        """Fill an empty memory with existing history: what another store already knows. Not undoable.
+        """Add whole subjects with their history: what another store already knows. Not undoable.
 
         Each subject: {name, topics, answers, habits, mistakes, deadlines}, with the fields the reading methods
         return, plus `notes` [{day, text}] on a topic and `number` on a habit. A topic name that isn't among the
         subject's topics is kept as text, and the mistake or answer stays without a topic."""
-        if self.subjects():
-            raise ValueError("this memory already has data: load only into a new one")
+        known = {key(n) for n in self.subjects()}
+        if clash := [s["name"] for s in subjects if key(s["name"]) in known]:
+            raise ValueError(f"already in this memory: {', '.join(clash)}")
         with self.saving("load"):
             for s in subjects:
                 sid = self._insert("subject", name=s["name"], key=key(s["name"]))
@@ -286,10 +294,12 @@ class Memory:
 
     def _topic(self, subject_id, name):
         rows = self._all("SELECT * FROM topic WHERE subject_id = ?", subject_id)
-        found = next((r for r in rows if r["key"] == key(name)), None)
-        if not found:
+        # the name itself, or whole words that only one topic starts with
+        found = [r for r in rows if r["key"] == key(name)] or [
+            r for r in rows if key(name) and re.match(re.escape(key(name)) + r"\b", r["key"])]
+        if len(found) != 1:
             raise UnknownName("topic", name, _closest(name, [r["name"] for r in rows]))
-        return found
+        return found[0]
 
     def _habit(self, subject_id, habit):
         number = str(habit).upper().lstrip("P")
@@ -323,10 +333,23 @@ class Memory:
             with self.saving(f"new topic {name}"):
                 self._insert("topic", subject_id=sid, name=name, key=key(name))
 
+    def rename_topic(self, subject, old, new):
+        sid, new = self._subject(subject), " ".join(new.split())
+        t = self._topic(sid, old)
+        if any(r["key"] == key(new) and r["id"] != t["id"] for r in self._all("SELECT id, key FROM topic WHERE subject_id = ?", sid)):
+            raise ValueError(f"there is already a topic '{new}'")
+        with self.saving(f"rename topic {t['name']}"):
+            self._update("topic", t["id"], name=new, key=key(new))
+
     def topics(self, subject):
         """[{name, level, interval, last, next}] in course order."""
         return self._all("SELECT name, level, interval, last, next FROM topic WHERE subject_id = ? ORDER BY id",
                          self._subject(subject))
+
+    def topic(self, subject, name):
+        """One topic, like in `topics`. The beginning of its name is enough when no other topic starts the same."""
+        t = self._topic(self._subject(subject), name)
+        return {k: t[k] for k in ("name", "level", "interval", "last", "next")}
 
     def note(self, subject, topic, text, day=None):
         if not text.strip():
@@ -394,10 +417,13 @@ class Memory:
         return n
 
     def wrong_again(self, mistake, day=None):
-        """The same mistake once more. An archived one comes back to the open mistakes."""
-        back = _mistake_state(self._events(mistake))["archived"]
+        """The same mistake once more: it is open again and its checks start over. After a long quiet time it
+        counts as coming back, and then has to stay quiet longer. Returns whether it came back."""
+        day = _day(day)
+        back = _stayed_fixed(_mistake_state(self._events(mistake)), day)
         with self.saving(f"mistake {mistake} {'came back' if back else 'wrong again'}"):
-            self._insert("mistake_event", mistake_id=mistake, day=_day(day), what="came back" if back else "wrong")
+            self._insert("mistake_event", mistake_id=mistake, day=day, what="came back" if back else "wrong")
+        return back
 
     def passed_check(self, mistake, day=None):
         """A right answer on a fresh example. It counts only on a later day than the last wrong answer."""
@@ -409,6 +435,17 @@ class Memory:
         if day not in state["checks"]:
             with self.saving(f"check passed on mistake {mistake}"):
                 self._insert("mistake_event", mistake_id=mistake, day=day, what="check")
+
+    def only_guessed(self, mistake, day=None):
+        """The right answer of that day was a guess: it no longer counts as a check."""
+        day = _day(day)
+        self._events(mistake)
+        found = self._all("SELECT id FROM mistake_event WHERE mistake_id = ? AND day = ? AND what = 'check'", mistake, day)
+        if not found:
+            raise ValueError(f"mistake {mistake} has no check on {day}")
+        with self.saving(f"check on mistake {mistake} was a guess"):
+            for e in found:
+                self._update("mistake_event", e["id"], what="guess")
 
     def link_mistake(self, mistake, topic=None, habit=None):
         """Put a mistake under a topic, a habit, or both."""
@@ -423,16 +460,6 @@ class Memory:
         if new:
             with self.saving(f"link mistake {mistake}"):
                 self._update("mistake", mistake, **new)
-
-    def archive_fixed(self, subject, day=None):
-        """Archive the mistakes that have stayed fixed long enough. Returns their numbers."""
-        day = _day(day)
-        done = [m["id"] for m in self.mistakes(subject) if m["fixed"] and not m["archived"]
-                and _gap(m["checks"][-1], day) >= (QUIET_RETURNED if m["returned"] else QUIET_DAYS)]
-        with self.saving(f"archive {len(done)} mistake(s)"):
-            for n in done:
-                self._insert("mistake_event", mistake_id=n, day=day, what="archived")
-        return done
 
     def mistakes(self, subject, habit=None, only_open=False):
         """Mistakes with what became of them: {id, topic (None when it matches none), topic_name, habit,

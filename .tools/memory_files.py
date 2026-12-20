@@ -1,17 +1,18 @@
 """Between the Markdown study files and the SQLite student memory (student-memory/).
 
-  import_files    progress, mistakes + archive, patterns, deadlines and events.jsonl -> a new memory. Then it
-                  exports that memory to a temporary folder, reads both with the app's own readers and lists
+  switch          moves a study folder over: import, check, back up the old files. Once per subject.
+  import_files    progress, mistakes + archive, patterns, deadlines and events.jsonl -> a memory. Then it
+                  exports them to a temporary folder, reads both sides with the same readers and lists
                   every difference, so a silent loss can't pass.
   export_files    a memory -> the same Markdown files
   suggest_topics  mistakes whose topic name matches no topic: the closest topics, for a person to check
 
-The study files are only ever read. Standard library only.
+Only `switch` with apply changes a study folder. Standard library only.
 """
 
 import json
+import os
 import re
-import shutil
 import sqlite3
 import sys
 import tempfile
@@ -20,11 +21,12 @@ from datetime import date
 from pathlib import Path
 
 import planner
+import store
 import studydata as sd
 import studytable
 
 REPO = Path(__file__).resolve().parent.parent
-sys.path[:0] = [str(REPO / "mistake-memory"), str(REPO / "student-memory")]
+sys.path.insert(0, str(REPO / "mistake-memory"))
 import mistakes as mk  # noqa: E402
 import patterns as pt  # noqa: E402
 from memory import DEADLINE_KINDS, Memory, key  # noqa: E402
@@ -63,6 +65,14 @@ def _for_storage(parts):
     """The memory lists notes of one day newest (last added) first, so add them in that order."""
     days = [p["day"] for p in parts if p["day"]]
     return parts if days == sorted(days) and len(set(days)) > 1 else parts[::-1]
+
+
+def _mistake_rows(folder, name):
+    """[(row, put away)] of one mistake file. In the first format, without Checks, a ✅ counts as put away."""
+    _, head, rows, _ = mk.read(folder / name)
+    if mk.is_old(head):
+        return [(mk.migrate(r), "✅" in r["Fixed?"]) for r in rows]
+    return [(r, name == mk.ARCHIVE) for r in rows]
 
 
 def _mistake(row, archived, rename):
@@ -112,17 +122,23 @@ def _renamer(folder, topics, matches):
     return rename
 
 
+# how the old templates' own lines start: no need to mention those
+_TEMPLATE = ("Maintained by the tutor.", "Review ladder", "Mistakes still being", "with a fresh example", "one-off slip)",
+             "mistake) `study tidy`", "Every wrong answer lands", "The habits behind", "The tutor writes ID", "✓/✗ marks",
+             "example, and a habit", "Everything graded", "`study gui` ranks", "14 days (homework", "- **Kind:**", "- **Date:**",
+             "- **Points:**")
+
+
 def _extra_text(folder):
-    """Lines outside the tables that the template doesn't have: the memory doesn't take them over."""
+    """Lines a person wrote outside the tables: the memory doesn't take them over."""
     out = []
     for name in ("progress.md", "mistakes.md", "patterns.md", "deadlines.md"):
-        md, template = sd._read(folder / name), sd._read(REPO / "_template" / name).replace("{{SUBJECT}}", folder.name)
+        md = sd._read(folder / name)
         t = studytable.find(md, sd.TABLES[name])
         outside = (t.before + t.after if t else md).splitlines()
-        known = {l.strip() for l in template.splitlines()}
-        extra = [l for l in outside if l.strip() and l.strip() not in known and not l.startswith("# ")]
+        extra = [l for l in outside if l.strip() and not l.startswith("# ") and not l.strip().startswith(_TEMPLATE)]
         if extra:
-            out.append(f"{folder.name}/{name}: {len(extra)} line(s) of text outside the table stay only in the file")
+            out.append(f"{folder.name}/{name}: {len(extra)} line(s) of text outside the table stay only in the old file")
     return out
 
 
@@ -131,15 +147,15 @@ def read_subject(folder, today, matches=()):
     folder, remarks = Path(folder), []
     topics = sd.parse_progress(sd._read(folder / "progress.md"), today)
     rename = _renamer(folder, topics, matches)
-    remarks += sd.unclear_rows(folder) + _extra_text(folder)
+    remarks += _extra_text(folder)
     found = []
-    for name, archived in (("mistakes.md", False), (mk.ARCHIVE, True)):
-        for r in mk.read(folder / name)[2]:
-            m, rest = _mistake(r, archived, rename)
+    for name in ("mistakes.md", mk.ARCHIVE):
+        for r, put_away in _mistake_rows(folder, name):
+            m, rest = _mistake(r, put_away, rename)
             found.append(m)
             if rest:
                 remarks.append(f"{folder.name}/{name}: the Date cell \"{r['Date']}\" has more than dates; only the dates are kept")
-            if not archived and "✅" in r["Fixed?"] and not mk.is_fixed(r):
+            if not put_away and "✅" in r["Fixed?"] and not mk.is_fixed(r):
                 remarks.append(f"{folder.name}/{name}: \"{r['Topic']}\" is marked fixed without 2 checks: it counts as open again")
     habits = [{"number": int(p["ID"].strip()[1:]), "cause": p["Pattern"] or "(no description)",
                "attempts": _attempts(p["What worked"])} for p in pt.read(folder)[1]]
@@ -222,16 +238,14 @@ def export_subject(memory, name, folder):
         (folder / "events.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def export_files(database, folder):
+def export_files(memory, folder):
     """Write every subject of a memory below `folder`, which must be empty or new. Returns their names."""
     folder = Path(folder)
     if folder.exists() and any(folder.iterdir()):
         raise ValueError(f"{folder} is not empty: export into a new folder, so nothing is overwritten")
-    with Memory(database) as m:
-        names = m.subjects()
-        for name in names:
-            export_subject(m, name, folder / name)
-    return names
+    for name in memory.subjects():
+        export_subject(memory, name, folder / name)
+    return memory.subjects()
 
 
 # ---------- the proof: read both sides with the app's readers and compare ----------
@@ -242,10 +256,12 @@ def _readable(folder, today, rename=lambda name: name):
         return tuple(sorted(str(text).split()))  # dated notes are stored newest first, so the order may change
     topics = sd.parse_progress(sd._read(folder / "progress.md"), today)
     out = {"topics": [(t["topic"], t["level"], t["last"], t["next"], t["interval"], words(t["notes"])) for t in topics]}
-    for kind, name in (("open mistakes", "mistakes.md"), ("archived mistakes", mk.ARCHIVE)):
-        out[kind] = [(rename(r["Topic"]), tuple(mk.DATE.findall(r["Date"])), tuple(mk.checks(r)), mk.came_back(r), mk.is_fixed(r),
-                      pt.pattern_of(r), r["Question (short)"], r["My answer"], r["Why it was wrong"], r["Source"])
-                     for r in mk.read(folder / name)[2]]
+    out.update({"open mistakes": [], "archived mistakes": []})
+    for name in ("mistakes.md", mk.ARCHIVE):
+        for r, put_away in _mistake_rows(folder, name):
+            out["archived mistakes" if put_away else "open mistakes"].append((
+                rename(r["Topic"]), tuple(mk.DATE.findall(r["Date"])), tuple(mk.checks(r)), mk.came_back(r), mk.is_fixed(r),
+                pt.pattern_of(r), r["Question (short)"], r["My answer"], r["Why it was wrong"], r["Source"]))
     evidence = pt.evidence(folder)
     none = {"wrong": [], "checks": [], "open": 0}
     out["habits"] = [(p["ID"].strip(), p["Pattern"], pt.state(evidence.get(p["ID"].strip(), none)),
@@ -256,74 +272,115 @@ def _readable(folder, today, rename=lambda name: name):
     return out
 
 
-def _picks(root, names, today):
+def _picks(root, names, today, data):
+    """Today's picks, from what data(name, resumed) says about each subject."""
+    def resumed(n):
+        return sd.parse_reviews(sd._read(Path(root) / n / "CLAUDE.md"))["resumed"]
     return [(p["subject"], p["topic"], p["kind"]) for p in
-            planner.build_picks([planner.subject_state(root, n, today) for n in names])]
+            planner.build_picks([planner.subject_state(root, n, today, data(n, resumed(n))) for n in names])]
 
 
-def import_files(root, database, matches=(), today=None):
-    """Fill a new memory from a study folder and check it. Returns (report lines, whether everything matches)."""
+def _from_files(folder, today, resumed):
+    """What store.read says about a subject, as the app worked it out from the files before the switch."""
+    topics = sd.parse_progress(sd._read(folder / "progress.md"), today, resumed)
+    wrong = [m["topic"] for m in sd.parse_mistakes(sd._read(folder / "mistakes.md")) if not m["fixed"]]
+    return {"topics": [dict(t, open=sum(sd.same_topic(w, t["topic"]) for w in wrong)) for t in topics],
+            "events": sd.read_events(folder)[0], "warnings": [],
+            "deadlines": sd.parse_deadlines(sd._read(folder / "deadlines.md"), today)}
+
+
+def import_files(root, database, matches=(), today=None, names=None):
+    """Add the subjects `names` (default: all) from their files to the memory at `database`, created when it
+    is missing, and check them. Returns (report lines, whether everything matches)."""
     root, database, today = Path(root), Path(database), today or date.today().isoformat()
-    if database.exists():
-        raise ValueError(f"{database} already exists: choose a new file")
-    names = sd.subject_names(root)
-    if not names:
-        raise ValueError(f"no subjects in {root}")
-    subjects, remarks = [], []
+    names = sd.subject_names(root) if names is None else names
+    subjects, remarks, problems = [], [], []
     for n in names:
+        problems += [f"  ✗ {u}" for u in sd.unclear_rows(root / n)]  # a row must not get lost: fix it first
         s, r = read_subject(root / n, today, matches)
         subjects.append(s)
         remarks += r
-    try:
-        with Memory(database) as m:
+    with Memory(database) as m:
+        try:
             m.load(subjects)
-            lost = {n: sum(x["topic"] is None for x in m.mistakes(n)) for n in names}
-            loose = {n: sum(x["topic"] is None for x in m.mistakes(n, only_open=True)) for n in names}
-    except BaseException as e:
-        database.unlink(missing_ok=True)
-        if isinstance(e, (KeyError, sqlite3.Error)):
+        except (KeyError, sqlite3.Error) as e:
             raise ValueError(f"a value the memory doesn't accept ({e})") from e
-        raise
-
-    report, ok = [f"{'':<20}{'files':>7}{'memory':>8}"], True
-    with tempfile.TemporaryDirectory() as tmp:
-        back = Path(tmp) / "back"
-        export_files(database, back)
-        total, problems = Counter(), []
-        for n in names:
-            topics = sd.parse_progress(sd._read(root / n / "progress.md"), today)
-            a, b = _readable(root / n, today, _renamer(root / n, topics, matches)), _readable(back / n, today)
-            for kind in a:
-                total[kind, 0] += len(a[kind])
-                total[kind, 1] += len(b[kind])
-                gone, new = Counter(a[kind]) - Counter(b[kind]), Counter(b[kind]) - Counter(a[kind])
-                problems += [f"  ✗ {n}, {kind}: only in the files: {str(x)[:200]}" for x in gone]
-                problems += [f"  ✗ {n}, {kind}: only in the memory: {str(x)[:200]}" for x in new]
-            for extra in ("CLAUDE.md", "syllabus.md", "links.json"):
-                if (root / n / extra).exists():
-                    shutil.copyfile(root / n / extra, back / n / extra)
-            (back / n / "sessions").mkdir()
-            for d in sd.session_dates(root / n):
-                (back / n / "sessions" / f"{d}.md").touch()
-        for kind in a:
-            report.append(f"{kind:<20}{total[kind, 0]:>7}{total[kind, 1]:>8}")
-        ok = not problems
-        report += ["", "Every row reads back the same." if ok else "Differences:"] + problems
-        before, after = _picks(root, names, today), _picks(back, names, today)
-    if before == after:
+        lost = [x for n in names for x in m.mistakes(n) if x["topic"] is None]
+        before = _picks(root, names, today, lambda n, resumed: _from_files(root / n, today, resumed))
+        after = _picks(root, names, today, lambda n, resumed: store.read(m, n, today, resumed))
+        report, total = [f"{'':<20}{'files':>7}{'memory':>8}"], Counter()
+        with tempfile.TemporaryDirectory() as tmp:
+            for n in names:
+                export_subject(m, n, Path(tmp) / n)
+                topics = sd.parse_progress(sd._read(root / n / "progress.md"), today)
+                a, b = _readable(root / n, today, _renamer(root / n, topics, matches)), _readable(Path(tmp) / n, today)
+                for kind in a:
+                    total[kind, 0] += len(a[kind])
+                    total[kind, 1] += len(b[kind])
+                    gone, new = Counter(a[kind]) - Counter(b[kind]), Counter(b[kind]) - Counter(a[kind])
+                    problems += [f"  ✗ {n}, {kind}: only in the files: {str(x)[:200]}" for x in gone]
+                    problems += [f"  ✗ {n}, {kind}: only in the memory: {str(x)[:200]}" for x in new]
+    for kind in dict.fromkeys(k for k, _ in total):
+        report.append(f"{kind:<20}{total[kind, 0]:>7}{total[kind, 1]:>8}")
+    report += ["", "Every row reads back the same." if not problems else "Differences:"] + problems
+    if sorted(before) == sorted(after):
         report.append("Today's picks are the same.")
     else:
         report += ["Today's picks change:"] + [f"  {mark} {' · '.join(p)}" for mark, side, other in
                                                (("before", before, after), ("after ", after, before))
                                                for p in side if p not in other]
-        if sorted(before) == sorted(after):
-            report.append("  only their order")
-    if any(lost.values()):
-        report.append(f"Mistakes without a topic: {sum(lost.values())}, of which open: {sum(loose.values())} "
-                      f"({', '.join(f'{n} {k}' for n, k in loose.items() if k) or 'none'})")
+    if lost:
+        report.append(f"Mistakes without a topic: {len(lost)}, of which open: {sum(x['open'] for x in lost)}")
     if remarks:
         report += ["", "Worth knowing:"] + [f"  · {r}" for r in remarks]
-    return report, ok
+    return report, not problems
+
+
+def switch(root, matches=(), apply=False, today=None):
+    """Move the progress of every subject still in the old files into the study folder's memory. Without
+    apply, only try it. With it: everything is checked first, the old files go to a dated backup folder, and a
+    failure before that leaves the folder as it was. Returns (report lines, whether everything matches)."""
+    root, today = Path(root), today or date.today().isoformat()
+    live, new = root / store.FILE, root / (store.FILE + "-new")
+    known = []
+    if live.is_file():
+        with Memory(live) as m:
+            known = m.subjects()
+    names = store.waiting(root, known)
+    if not names:
+        return ["Nothing to switch: no subject keeps its progress in the old files."], True
+    if not apply:
+        with tempfile.TemporaryDirectory() as tmp:
+            return import_files(root, Path(tmp) / "trial.db", matches, today, names)
+
+    old = [p for n in names for p in store.old_files(root / n)]
+    old += [b for p in old if (b := p.with_name(p.name + ".bak")).is_file()]  # copies the earlier versions made
+    files = {p: p.read_bytes() for p in old}
+    new.unlink(missing_ok=True)
+    try:
+        if known:
+            with Memory(live) as m:
+                m.backup(new)
+        report, ok = import_files(root, new, matches, today, names)
+        if not ok:
+            return report, False
+        base = root / ".tools" / "backup" / f"before-database-{today}"
+        backup = next(p for p in [base] + [base.with_name(f"{base.name}-{i}") for i in range(2, 1000)] if not p.exists())
+        for p, content in files.items():
+            copy = backup / p.relative_to(root)
+            copy.parent.mkdir(parents=True, exist_ok=True)
+            copy.write_bytes(content)
+        if known:
+            with Memory(live) as m:
+                m.backup(backup / store.FILE)
+        if any(not p.is_file() or p.read_bytes() != content for p, content in files.items()):
+            raise ValueError("a study file changed during the switch: close the dashboard and other chats, then run it again")
+        os.replace(new, live)
+    finally:
+        new.unlink(missing_ok=True)
+    for p in files:
+        p.unlink()
+    return report + ["", f"Done: your progress is now in {live}", f"The old files are in {backup}"], True
 
 
 # ---------- mistakes whose topic name matches no topic ----------
@@ -332,33 +389,33 @@ def first_word(name):
     return next(iter(re.findall(r"[^\W\d_]{4,}", name.casefold())), None)
 
 
-def suggest_topics(root, embed=None, k=3):
+def suggest_topics(root, embed=None, k=3, names=None):
     """[{subject, mistakes_say, count, topic, others}] for a person to check. A shared leading number ("L1")
     comes first, then the same first word; within that, the local model ranks by meaning, or shared words without it."""
     out = []
-    for n in sd.subject_names(root):
+    for n in sd.subject_names(root) if names is None else names:
         folder = Path(root) / n
-        names = [t["topic"] for t in sd.parse_progress(sd._read(folder / "progress.md"), date.today().isoformat())]
-        rename, groups = _renamer(folder, [{"topic": t} for t in names], ()), {}
+        topics = [t["topic"] for t in sd.parse_progress(sd._read(folder / "progress.md"), date.today().isoformat())]
+        rename, groups = _renamer(folder, [{"topic": t} for t in topics], ()), {}
         for r, _ in pt.mistake_rows(folder):
-            if names and key(rename(r["Topic"])) not in {key(t) for t in names}:
-                groups.setdefault(r["Topic"], []).append(pt.text(r))
+            if topics and key(rename(r["Topic"])) not in {key(t) for t in topics}:
+                groups.setdefault(r["Topic"], []).append(f"{r['Topic']}: {r['Why it was wrong']}")
         if not groups:
             continue
         asked = [f"{topic}. {' '.join(texts)}" for topic, texts in groups.items()]
         if embed:
-            vecs = embed(asked + names)
+            vecs = embed(asked + topics)
             near = [[pt.cosine(q, t) for t in vecs[len(asked):]] for q in vecs[:len(asked)]]
         else:
-            near = [[len(pt.words(q) & pt.words(t)) / (len(pt.words(t)) or 1) for t in names] for q in asked]
+            near = [[len(pt.words(q) & pt.words(t)) / (len(pt.words(t)) or 1) for t in topics] for q in asked]
         for (topic, texts), scores in zip(groups.items(), near):
             lead = _LEADING_ID.match(topic)
 
             def rank(i):
-                other = _LEADING_ID.match(names[i])
+                other = _LEADING_ID.match(topics[i])
                 return (bool(lead and other and lead.group(1).lower() == other.group(1).lower()),
-                        first_word(topic) == first_word(names[i]), scores[i])
-            best = sorted(range(len(names)), key=rank, reverse=True)[:k]
-            out.append({"subject": n, "mistakes_say": topic, "count": len(texts), "topic": names[best[0]],
-                        "others": [names[i] for i in best[1:]]})
+                        first_word(topic) == first_word(topics[i]), scores[i])
+            best = sorted(range(len(topics)), key=rank, reverse=True)[:k]
+            out.append({"subject": n, "mistakes_say": topic, "count": len(texts), "topic": topics[best[0]],
+                        "others": [topics[i] for i in best[1:]]})
     return out

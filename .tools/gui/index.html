@@ -252,7 +252,7 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; margin:
 .note-line { font-size: 13px; color: var(--muted); margin-top: 10px; }
 .btn:disabled { opacity: .45; cursor: not-allowed; }
 
-/* points at stake: deadlines.md of every subject */
+/* points at stake: the deadlines of every subject */
 
 /* prompts: exam dates and pausing */
 
@@ -776,7 +776,7 @@ async function send(text, shown) {
     saveChat(name);
     convoResume();  // nothing (left) to say: listen again
     if (name === state.current) renderChat();
-    reload();  // the tutor updated progress.md / mistakes.md / events.jsonl: show it
+    reload();  // the tutor saved something: show it
   }
 }
 

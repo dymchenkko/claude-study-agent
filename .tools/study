@@ -38,15 +38,13 @@ if sys.version_info < (3, 10) and not os.environ.get("STUDY_PYTHON_CHECKED"):
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "mistake-memory"))
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "student-memory"))
 import semantic  # noqa: E402  (standard library only)
 import diagram   # noqa: E402  (standard library only)
 import gui       # noqa: E402  (standard library only)
 import links     # noqa: E402  (standard library only)
-import memory_files  # noqa: E402  (standard library only)
-import mistakes  # noqa: E402  (standard library only)
-import patterns  # noqa: E402  (standard library only)
+import memory_cli  # noqa: E402  (standard library only)
 import planner   # noqa: E402  (standard library only)
+import store     # noqa: E402  (standard library only)
 import studydata  # noqa: E402  (standard library only)
 import voice     # noqa: E402  (standard library only)
 
@@ -96,6 +94,8 @@ def cmd_new(name):
     dest = ROOT / name
     if (dest / "CLAUDE.md").is_file():
         sys.exit(f"{dest} is already a subject")
+    with store.opened(ROOT):  # the memory must be usable before anything is created
+        pass
     existed = dest.exists()
     added = []
 
@@ -109,6 +109,9 @@ def cmd_new(name):
     for f in added:
         if f.suffix == ".md":
             f.write_text(f.read_text().replace("{{SUBJECT}}", name))
+    if not store.old_files(dest):
+        with store.opened(ROOT):  # adds the new subject
+            pass
     print(f"{'Made ' + str(dest) + ' a subject (kept its files)' if existed else 'Created ' + str(dest)}"
           f"\nPut files into {dest}/materials/ and run: study ingest {name}")
 
@@ -596,132 +599,6 @@ def study_root(a):
     return Path(a.root).expanduser() if getattr(a, "root", None) else ROOT
 
 
-def subject_folders(a):
-    root = study_root(a)
-    if a.subject.lower() == "all":
-        return [root / n for n in studydata.subject_names(root)]
-    if getattr(a, "root", None):
-        return [root / a.subject]
-    return [subject_dir(a.subject)]
-
-
-def run_tidy(a):
-    """Move proven-fixed mistakes to mistakes-archive.md. Dry run unless --apply."""
-    from datetime import date
-    today = date.today().isoformat()
-    for folder in subject_folders(a):
-        r = mistakes.tidy(folder, today, apply=a.apply, legacy=a.legacy)
-        if r.get("error"):
-            if not (a.quiet and "no mistakes table" in r["error"]):
-                print(f"{r['subject']}: {r['error']}")
-            continue
-        if a.quiet and not r["archived"] and not r["migrated"]:
-            continue
-        verb = "moved" if a.apply else "would move"
-        print(f"{r['subject']}: {r['before']} mistakes → {r['kept']} active, {verb} {r['archived']} to the archive"
-              + (" (converted to the new columns)" if r["migrated"] else ""))
-        for m in r["moved"] if a.verbose else []:
-            print(f"   → {m}")
-        for w in studydata.unclear_rows(folder) if not a.quiet else []:
-            print(f"   ⚠ {w}")
-        for t in r["leeches"]:
-            print(f"   ⚠ came back 3+ times, teach it another way: {t}")
-        if a.apply and (folder / patterns.FILE).exists():
-            patterns.refresh(folder)
-    if not a.apply and not a.quiet:
-        print("Dry run: nothing changed. Add --apply to do it (a .bak copy of each file is kept).")
-
-
-def run_mistakes(a):
-    """Search the archive by topic words, or bring one archived mistake back."""
-    from datetime import date
-    folder = subject_folders(a)[0]
-    if a.restore:
-        try:
-            row = mistakes.restore(folder, a.restore, date.today().isoformat())
-        except ValueError as e:
-            sys.exit(str(e))
-        print(f"Back in mistakes.md (came back {row['Came back']}x): {row['Topic']} · {row['Why it was wrong'][:120]}")
-        return
-    if not (folder / mistakes.ARCHIVE).exists():
-        print("No archive yet: nothing to compare with. Add the mistake as a new row.")
-        return
-    hits = mistakes.search(folder, " ".join(a.words))
-    if not hits:
-        print("No archived mistake on this topic. Add it as a new row.")
-    for n, r in hits[:a.k]:
-        print(f"#{n}  {r['Date']} · {r['Topic']}\n     asked: {r['Question (short)'][:140]}\n     why wrong: {r['Why it was wrong'][:200]}")
-
-
-def run_patterns(a):
-    """patterns.md: recount the evidence, shortlist patterns for a new mistake, add one, or suggest groups."""
-    folder = subject_folders(a)[0]
-    if a.brief:
-        lines = patterns.brief(folder)
-        print("\n".join(lines) if lines else "No open mistakes.")
-        return
-    if a.rows:
-        found = patterns.rows_of(folder, a.rows.upper())
-        if not found:
-            sys.exit(f"No mistakes with pattern {a.rows.upper()}.")
-        for r, where in found:
-            extra = " (archived)" if where == "archive" else f" · checks {r['Checks'] or '–'}"
-            print(f"{r['Date']} · {r['Topic']}{extra}\n   asked: {r['Question (short)']}\n   answered: {r['My answer']}"
-                  f"\n   why wrong: {r['Why it was wrong']}\n   source: {r['Source']}")
-        return
-    if a.tried:
-        from datetime import date
-        pid, what = a.tried[0].upper(), a.tried[1]
-        try:
-            patterns.tried(folder, pid, what, date.today().isoformat())
-        except KeyError:
-            sys.exit(f"No pattern {pid} in {patterns.FILE}.")
-        except ValueError as e:
-            sys.exit(str(e))
-        print(f"{pid}: noted. It gets ✓ when the next answer on this habit is right, ✗ when it is wrong.")
-        return
-    if a.new:
-        try:
-            pid = patterns.add(folder, a.new)
-        except ValueError as e:
-            sys.exit(str(e))
-        print(f"{pid} added. Put it in the mistake's Pattern column, then run study patterns {folder.name}.")
-        return
-    if a.match:
-        found, how = patterns.candidates(folder, a.match, a.k, patterns.embedder())
-        if not found:
-            print("No patterns yet. If this mistake is a habit, add one: study patterns", folder.name, '--new "<root cause>"')
-            return
-        print(f"Closest patterns (by {how}; you decide: one of these, a new one, or none):")
-        for score, p in found:
-            print(f"  {p['ID']}  {score:.2f}  {p['Pattern']}  · {p['State'] or 'new'}, seen {p['Seen'] or 0}×")
-        if how == "meaning" and len(found) > 1 and found[0][0] - found[1][0] < 0.01:
-            print("  (scores are close: read all of them; it may also be a new pattern or a one-off slip)")
-        return
-    if a.suggest:
-        embed = patterns.embedder()
-        if not embed:
-            sys.exit("Needs semantic search (study setup). Without it, group the mistakes by reading them.")
-        groups = patterns.suggest(folder, embed)
-        if not groups:
-            print("No close groups among mistakes without a pattern.")
-        for n, g in enumerate(groups, 1):
-            print(f"Group {n} ({len(g)} mistakes):")
-            for r, where in g:
-                print(f"   {r['Date']} · {r['Topic']} · {r['Why it was wrong'][:150]}{' (archived)' if where == 'archive' else ''}")
-        return
-    rows, unknown = patterns.refresh(folder)
-    if not (folder / patterns.FILE).exists():
-        print(f"No {patterns.FILE} yet. Add the first pattern with --new.")
-        return
-    for p in rows:
-        print(f"{p['ID']}  {p['State']:<11} seen {p['Seen']}×  {p['Pattern']}")
-        if p["What worked"].strip():
-            print(f"     tried: {p['What worked']}")
-    for pid in unknown:
-        print(f"⚠ {pid} is used in a mistake row but missing from {patterns.FILE}")
-
-
 def run_plan(a):
     """Today's picks, the same list the gui's Plan shows."""
     from datetime import date
@@ -742,7 +619,7 @@ def run_plan(a):
         print(f"{'✓' if p['done'] else i}. {p['subject']} · {p['topic']} ({p['kind']}) · {p['reason']}")
     if plan["picks"]:
         print(f"~{5 * len(todo)} min left" if todo else "All picks done today.")
-    for w in [w for s in states for w in s["unclear"]]:
+    for w in [w for s in states for w in s["warnings"]]:
         print(f"⚠ {w}")
 
 
@@ -758,6 +635,10 @@ def run_brief(a):
         states = [planner.subject_state(root, n, today) for n in studydata.subject_names(root)]
         lines = planner.brief(states)
     except Exception as e:  # a hook must never block the session
+        if a.hook and isinstance(e, store.NotSwitched):
+            print(json.dumps({"systemMessage": f"📚 {e}", "hookSpecificOutput": {"hookEventName": "SessionStart",
+                "additionalContext": f"{e}\nTell the student this before anything else. Run the trial and show them its "
+                                     "result; add --apply only when they say yes."}}, ensure_ascii=False))
         if a.hook:
             return
         raise
@@ -770,54 +651,9 @@ def run_brief(a):
     print(json.dumps({
         "systemMessage": f"📚 Study brief {today}\n{text}\nType /today to start.",
         "hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext":
-            f"Study brief computed at session start ({today}), from progress.md, mistakes.md and "
-            f"deadlines.md:\n{text}\nThe student already saw this; don't repeat it unprompted."},
+            f"Study brief computed at session start ({today}), from the student "
+            f"memory:\n{text}\nThe student already saw this; don't repeat it unprompted."},
     }, ensure_ascii=False))
-
-
-def run_log(a):
-    from datetime import date
-    sd = subject_dir(a.subject) if not getattr(a, "root", None) else study_root(a) / a.subject
-    topics = studydata.parse_progress(studydata._read(sd / "progress.md"), date.today().isoformat())
-    try:
-        ev, warning = studydata.log_event(sd, topics, a.topic, a.kind, a.verdict, a.level, a.interval)
-    except ValueError as e:
-        a.parser.error(str(e))
-    if warning:
-        print(f"warning: {warning}", file=sys.stderr)
-    print(f"logged {ev['kind']} {ev['verdict']} · {ev['topic']} · level {ev['level_after']}, interval {ev['interval_after']}")
-
-
-def run_import_memory(a):
-    """Copy the Markdown study files into a new student memory, then prove it by reading everything back."""
-    root = study_root(a)
-    if a.suggest:
-        found = memory_files.suggest_topics(root, patterns.embedder())
-        Path(a.suggest).write_text(json.dumps(found, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        print(f"{len(found)} topic name(s) used by mistakes match no topic. Suggestions saved in {a.suggest}:\n"
-              "check each \"topic\" (null = leave without one), then import with --matches.")
-        return
-    if not a.database:
-        a.parser.error("needs the database file to create, or --suggest")
-    try:
-        matches = json.loads(Path(a.matches).read_text(encoding="utf-8")) if a.matches else []
-        report, ok = memory_files.import_files(root, Path(a.database), matches)
-    except (OSError, ValueError) as e:
-        sys.exit(f"Nothing was imported: {e}")
-    print("\n".join(report))
-    if not ok:
-        sys.exit("The memory does not match the files, see above. The files were not changed.")
-
-
-def run_export_memory(a):
-    """Write a student memory out as the Markdown files the app reads."""
-    if not Path(a.database).is_file():
-        sys.exit(f"No file {a.database}")
-    try:
-        names = memory_files.export_files(Path(a.database), Path(a.folder))
-    except (OSError, ValueError) as e:
-        sys.exit(str(e))
-    print(f"Exported {', '.join(names)} to {a.folder}")
 
 
 def build_parser():
@@ -874,48 +710,7 @@ def build_parser():
     s = command("brief", run_brief, "focus, due reviews, weakest topic and next deadline (read-only)")
     s.add_argument("--hook", action="store_true", help="print JSON for a Claude Code SessionStart hook")
     s.add_argument("--root", help=argparse.SUPPRESS)
-    s = command("tidy", run_tidy, "move proven-fixed mistakes to mistakes-archive.md (dry run unless --apply)")
-    s.add_argument("subject", help="a subject, or all")
-    s.add_argument("--apply", action="store_true", help="really move them (keeps .bak copies)")
-    s.add_argument("--legacy", choices=["archive", "recheck"],
-                   help="first run only: old ✅ rows go to the archive now, or stay until re-checked")
-    s.add_argument("--verbose", action="store_true", help="list each mistake that moves")
-    s.add_argument("--quiet", action="store_true", help="print only subjects where something moved")
-    s.add_argument("--root", help=argparse.SUPPRESS)
-    s = command("mistakes", run_mistakes, "find archived mistakes on a topic (is this mistake coming back?)")
-    s.add_argument("subject")
-    s.add_argument("words", nargs="*", help="the topic, in a few words")
-    s.add_argument("-k", type=int, default=5, help="how many (default 5)")
-    s.add_argument("--restore", type=int, metavar="N", help="bring archived mistake #N back into mistakes.md")
-    s.add_argument("--root", help=argparse.SUPPRESS)
-    s = command("patterns", run_patterns, "the habits behind mistakes (patterns.md): brief, recount, match, add, tried, suggest")
-    s.add_argument("subject")
-    s.add_argument("--match", metavar="REASON", help="shortlist the patterns closest to this mistake (\"<topic>: <why it was wrong>\")")
-    s.add_argument("--new", metavar="ROOT_CAUSE", help="add a pattern; prints its ID")
-    s.add_argument("--brief", action="store_true", help="open habits and open one-off mistakes: read this first")
-    s.add_argument("--rows", metavar="ID", help="the mistake rows of one habit, e.g. P1")
-    s.add_argument("--tried", nargs=2, metavar=("ID", "WHAT"), help="note a teaching attempt on a habit")
-    s.add_argument("--suggest", action="store_true", help="groups of mistakes without a pattern that look alike")
-    s.add_argument("-k", type=int, default=3, help="how many candidates for --match (default 3)")
-    s.add_argument("--root", help=argparse.SUPPRESS)
-    s = command("log", run_log, "record one graded activity in <Subject>/events.jsonl")
-    s.add_argument("subject")
-    s.add_argument("--topic", required=True, help="the exact topic name from progress.md")
-    s.add_argument("--kind", required=True, choices=["lesson", "recall", "quiz", "exam", "drawing"])
-    s.add_argument("--verdict", required=True, choices=["correct", "partly", "wrong"],
-                   help="wrong if any answer was wrong, partly if any was partly right, else correct")
-    s.add_argument("--level", type=int, required=True, help="Level after saving progress.md")
-    s.add_argument("--interval", type=int, required=True, help="Interval (d) after saving progress.md")
-    s.add_argument("--root", help=argparse.SUPPRESS)
-    s = command("import-memory", run_import_memory,
-                "trial: copy the study files into a new SQLite student memory and check it (changes no study file)")
-    s.add_argument("database", nargs="?", help="the database file to create, e.g. trial.db")
-    s.add_argument("--suggest", metavar="FILE", help="only write topic suggestions for mistakes that match no topic")
-    s.add_argument("--matches", metavar="FILE", help="use this checked suggestions file")
-    s.add_argument("--root", help="study folder to read (default: this one)")
-    s = command("export-memory", run_export_memory, "write a student memory out as Markdown study files")
-    s.add_argument("database")
-    s.add_argument("folder", help="an empty or new folder")
+    memory_cli.add_commands(command, ROOT)
     s = command("update", lambda a: cmd_update(a.force, a.link, a.url),
                 "get the newest tools, skills and tutor rules (never touches your subjects)")
     s.add_argument("--force", action="store_true", help="back up locally edited tool files, then update")
@@ -942,3 +737,5 @@ if __name__ == "__main__":
         main(sys.argv[1:])
     except subprocess.CalledProcessError as e:
         sys.exit(e.returncode)  # the tool already printed its own message
+    except store.NotSwitched as e:
+        sys.exit(str(e))

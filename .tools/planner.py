@@ -11,11 +11,11 @@ Two slots go to the best reviews, the third to the next new topic (a lesson), at
 subject.
 
 Focus (exam mode): a subject is in focus when something graded is close: its CLAUDE.md exam date or a
-test/exam in deadlines.md within 14 days, homework within 7, a lab within 3. While any subject is in
+test/exam deadline within 14 days, homework within 7, a lab within 3. While any subject is in
 focus, it may fill every slot and gets the lessons; the others are quiet: urgency x 0.2 and at most one
 review each, no new topics. Without anything close the plan works as above.
 
-Points at stake (`stakes`): the open rows of every deadlines.md, most points per remaining day first
+Points at stake (`stakes`): every open deadline, most points per remaining day first
 (a row without points counts as 10), then rows without a date, then dates that have passed.
 
 Links (links.json, "from is needed before to") change two things:
@@ -33,6 +33,7 @@ import json
 from collections import Counter
 from pathlib import Path
 
+import store
 import studydata as sd
 
 SLOTS, PER_SUBJECT, MINUTES = 3, 2, 5
@@ -48,28 +49,26 @@ def urgency(exam):
     return 1
 
 
-def subject_state(root, name, today):
-    """Everything the planner needs about one subject, read from its files."""
+def subject_state(root, name, today, data=None):
+    """Everything the planner needs about one subject: the student memory (`data`, as store.read returns it)
+    and the subject's files."""
     folder = Path(root) / name
     claude = sd._read(folder / "CLAUDE.md")
     reviews = sd.parse_reviews(claude)
-    topics = sd.parse_progress(sd._read(folder / "progress.md"), today, reviews["resumed"])
-    mistakes = sd.parse_mistakes(sd._read(folder / "mistakes.md"))
+    data = data or store.load(root, name, today, reviews["resumed"])
+    topics = data["topics"]
     syllabus = sd.parse_syllabus(sd._read(folder / "syllabus.md"))
-    events, _ = sd.read_events(folder)
-    slipping = sd.slips(events)
+    slipping = sd.slips(data["events"])
     edges, _ = sd.read_links(folder, topics)
     for i, t in enumerate(topics):
         t["needs"] = [a for a, b in edges if b == i]
         t["unlocks"] = sum(1 for a, _ in edges if a == i)
         t["weight"] = sd.topic_weight(t["topic"], syllabus)
-        t["open"] = sum(1 for m in mistakes if not m["fixed"] and sd.same_topic(m["topic"], t["topic"]))
         t["slip"] = sd.topic_key(t["topic"]) in slipping
         t["started"] = t["level"] > 0 or bool(t["last"])
     return {"name": name, "exam": sd.parse_exam(claude, today), "reviews": reviews,
             "diagrams": sd.has_diagrams(claude), "lastSession": sd.last_session(folder), "topics": topics,
-            "deadlines": sd.parse_deadlines(sd._read(folder / "deadlines.md"), today),
-            "unclear": sd.unclear_rows(folder)}
+            "deadlines": data["deadlines"], "warnings": data["warnings"]}
 
 
 def focus(states):
@@ -145,7 +144,7 @@ def brief(states):
     paused = [s["name"] for s in states if s["reviews"]["paused"]]
     if paused and lines:
         lines.append("Paused: " + ", ".join(paused))
-    return lines + [f"⚠ {w}" for s in states for w in s.get("unclear", ())]
+    return lines + [f"⚠ {w}" for s in states for w in s.get("warnings", ())]
 
 
 def score(t, urg):
