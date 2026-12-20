@@ -27,6 +27,16 @@ with Memory("study.db") as m:
 - **Unknown names are refused,** with the closest known ones suggested.
 - **A save happens completely or not at all,** and `undo()` takes the last one back.
 
+## Moving existing files in, and out again
+
+`.tools/memory_files.py` translates between the Markdown study files and a memory. It never changes the files it reads.
+
+```
+study import-memory --suggest matches.json            # mistakes whose topic name matches no topic: check this list
+study import-memory trial.db --matches matches.json   # fill a new memory, read everything back, report differences
+study export-memory trial.db some-folder              # the same data as Markdown again
+```
+
 ## Boundaries
 
 This folder knows nothing about the dashboard, the study files or any AI model, and callers never write SQL.

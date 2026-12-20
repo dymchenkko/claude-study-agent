@@ -241,6 +241,41 @@ class Memory:
             raise
         return last[0]["label"] if last else None
 
+    def load(self, subjects):
+        """Fill an empty memory with existing history: what another store already knows. Not undoable.
+
+        Each subject: {name, topics, answers, habits, mistakes, deadlines}, with the fields the reading methods
+        return, plus `notes` [{day, text}] on a topic and `number` on a habit. A topic name that isn't among the
+        subject's topics is kept as text, and the mistake or answer stays without a topic."""
+        if self.subjects():
+            raise ValueError("this memory already has data: load only into a new one")
+        with self.saving("load"):
+            for s in subjects:
+                sid = self._insert("subject", name=s["name"], key=key(s["name"]))
+                topics, habits = {}, {}
+                for t in s["topics"]:
+                    topics[key(t["name"])] = tid = self._insert(
+                        "topic", subject_id=sid, name=t["name"], key=key(t["name"]), level=t["level"],
+                        interval=t["interval"], last=t["last"], next=t["next"])
+                    for n in t["notes"]:
+                        self._insert("topic_note", topic_id=tid, **n)
+                for a in s["answers"]:
+                    self._insert("answer", subject_id=sid, topic_id=topics.get(key(a["topic"])), topic_name=a["topic"],
+                                 at=a["at"], kind=a["kind"], verdict=a["verdict"], level=a["level"], interval=a["interval"])
+                for h in s["habits"]:
+                    habits[f"P{h['number']}"] = hid = self._insert("habit", subject_id=sid, number=h["number"], cause=h["cause"])
+                    for a in h["attempts"]:
+                        self._insert("habit_attempt", habit_id=hid, **a)
+                for m in s["mistakes"]:
+                    mid = self._insert("mistake", subject_id=sid, topic_id=topics.get(key(m["topic"])), topic_name=m["topic"],
+                                       habit_id=habits[m["habit"]] if m["habit"] else None, guessed=int(m["guessed"]),
+                                       **{k: m[k] for k in ("question", "answer", "why", "source")})
+                    for e in m["events"]:
+                        self._insert("mistake_event", mistake_id=mid, **e)
+                for d in s["deadlines"]:
+                    self._insert("deadline", subject_id=sid, key=key(d["item"]), **dict(d, done=int(d["done"])))
+            self._reverse.clear()
+
     # ---------- finding things by name ----------
 
     def _subject(self, name):

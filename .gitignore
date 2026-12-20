@@ -20,13 +20,13 @@
 .tools/today-plan.json
 .tools/gui-state.json
 .tools/backup/
+.tools/bin/
+__pycache__/
+*.pyc
 
 # The student memory: private study data
 *.db
 *.db-*
-.tools/bin/
-__pycache__/
-*.pyc
 
 # OS and local settings
 .DS_Store

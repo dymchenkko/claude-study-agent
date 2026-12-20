@@ -38,10 +38,12 @@ if sys.version_info < (3, 10) and not os.environ.get("STUDY_PYTHON_CHECKED"):
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "mistake-memory"))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "student-memory"))
 import semantic  # noqa: E402  (standard library only)
 import diagram   # noqa: E402  (standard library only)
 import gui       # noqa: E402  (standard library only)
 import links     # noqa: E402  (standard library only)
+import memory_files  # noqa: E402  (standard library only)
 import mistakes  # noqa: E402  (standard library only)
 import patterns  # noqa: E402  (standard library only)
 import planner   # noqa: E402  (standard library only)
@@ -786,6 +788,38 @@ def run_log(a):
     print(f"logged {ev['kind']} {ev['verdict']} · {ev['topic']} · level {ev['level_after']}, interval {ev['interval_after']}")
 
 
+def run_import_memory(a):
+    """Copy the Markdown study files into a new student memory, then prove it by reading everything back."""
+    root = study_root(a)
+    if a.suggest:
+        found = memory_files.suggest_topics(root, patterns.embedder())
+        Path(a.suggest).write_text(json.dumps(found, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(f"{len(found)} topic name(s) used by mistakes match no topic. Suggestions saved in {a.suggest}:\n"
+              "check each \"topic\" (null = leave without one), then import with --matches.")
+        return
+    if not a.database:
+        a.parser.error("needs the database file to create, or --suggest")
+    try:
+        matches = json.loads(Path(a.matches).read_text(encoding="utf-8")) if a.matches else []
+        report, ok = memory_files.import_files(root, Path(a.database), matches)
+    except (OSError, ValueError) as e:
+        sys.exit(f"Nothing was imported: {e}")
+    print("\n".join(report))
+    if not ok:
+        sys.exit("The memory does not match the files, see above. The files were not changed.")
+
+
+def run_export_memory(a):
+    """Write a student memory out as the Markdown files the app reads."""
+    if not Path(a.database).is_file():
+        sys.exit(f"No file {a.database}")
+    try:
+        names = memory_files.export_files(Path(a.database), Path(a.folder))
+    except (OSError, ValueError) as e:
+        sys.exit(str(e))
+    print(f"Exported {', '.join(names)} to {a.folder}")
+
+
 def build_parser():
     summary, _, notes = __doc__.partition("\n\n")
     p = argparse.ArgumentParser(prog="study", description=summary, epilog=notes,
@@ -873,6 +907,15 @@ def build_parser():
     s.add_argument("--level", type=int, required=True, help="Level after saving progress.md")
     s.add_argument("--interval", type=int, required=True, help="Interval (d) after saving progress.md")
     s.add_argument("--root", help=argparse.SUPPRESS)
+    s = command("import-memory", run_import_memory,
+                "trial: copy the study files into a new SQLite student memory and check it (changes no study file)")
+    s.add_argument("database", nargs="?", help="the database file to create, e.g. trial.db")
+    s.add_argument("--suggest", metavar="FILE", help="only write topic suggestions for mistakes that match no topic")
+    s.add_argument("--matches", metavar="FILE", help="use this checked suggestions file")
+    s.add_argument("--root", help="study folder to read (default: this one)")
+    s = command("export-memory", run_export_memory, "write a student memory out as Markdown study files")
+    s.add_argument("database")
+    s.add_argument("folder", help="an empty or new folder")
     s = command("update", lambda a: cmd_update(a.force, a.link, a.url),
                 "get the newest tools, skills and tutor rules (never touches your subjects)")
     s.add_argument("--force", action="store_true", help="back up locally edited tool files, then update")
