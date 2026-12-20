@@ -149,7 +149,7 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; margin:
 .tutor header > div { flex: 1; min-width: 0; }
 .tutor header h3 { font-size: 20px; line-height: 1.2; }
 .newchat { border: 1px solid var(--line); background: var(--raised); border-radius: 8px; padding: 3px 9px; font-size: 12px; color: var(--muted); }
-.tutor header .newchat, .topic-pick select { height: 32px; padding: 0 12px; font-size: 13px; color: var(--ink); border-radius: 8px; }
+.tutor header .newchat { height: 32px; padding: 0 12px; font-size: 13px; color: var(--ink); border-radius: 8px; }
 .tutor header .newchat:hover { color: var(--accent); }
 .newchat:hover { color: var(--accent); border-color: var(--accent); }
 .tutor header .muted { font-size: 13px; }
@@ -268,8 +268,6 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; margin:
 
 /* ---------- Study: the tutor ---------- */
 .study { display: flex; min-height: 0; min-width: 0; }
-.topic-pick { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); margin-right: 4px; }
-.topic-pick select { font: inherit; font-size: 13px; color: var(--ink); background: var(--raised); border: 1px solid var(--line); border-radius: 8px; padding: 3px 6px; max-width: 220px; }
 .newchat.on { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
 .quick button:disabled { opacity: .5; cursor: default; }
 @media (max-width: 1100px) {
@@ -305,7 +303,7 @@ h1, h2, h3 { font-weight: 600; letter-spacing: -.012em; }
 .tutor { background: var(--surface); }
 .tutor header { border-bottom-color: var(--line); padding-top: 18px; padding-bottom: 14px; }
 .tutor header h3 { font-size: 26px; font-weight: 600; }
-.tutor header .newchat, .topic-pick select { background: var(--surface); }
+.tutor header .newchat { background: var(--surface); }
 .tutor header .newchat:hover { border-color: var(--accent); }
 .btn.primary { box-shadow: none; border-radius: 9px; }
 .btn.primary:hover { filter: none; background: oklch(41% 0.2 263); }
@@ -339,7 +337,7 @@ h1, h2, h3 { font-weight: 600; letter-spacing: -.012em; }
 .btn:hover, .newchat:hover, .tutor header .newchat:hover { background: var(--btn-hover); border-color: var(--faint); color: var(--ink); }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .btn.primary:hover { background: oklch(41% 0.2 263); }
-.topic-pick select, .exam-row input, .stake input { background: var(--surface); border-color: var(--line-strong); }
+.exam-row input, .stake input { background: var(--surface); border-color: var(--line-strong); }
 .pp-close, .theme { background: var(--btn); border-color: var(--line-strong); }
 .today-card, .prompt, .focus, .session-notes, .stake, table, .card, .bubble.notice { border-color: var(--line-strong); }
 .today-card .pick { background: var(--btn); border-color: var(--line-strong); }
@@ -418,7 +416,6 @@ h1, h2, h3 { font-weight: 600; letter-spacing: -.012em; }
   <section class="study" id="view-study" aria-label="Study">
     <div class="tutor" id="tutor">
       <header><div><h3 id="tutorTitle">Tutor</h3><div class="muted" id="tutorSub">Your tutor · answers come from your lectures</div></div>
-        <label class="topic-pick">Topic <select id="topicSel"></select></label>
         <button class="newchat plan-btn" id="planBtn" type="button" aria-controls="todayPlan" aria-expanded="false" hidden></button>
         <button class="newchat" id="newChat" title="Start a fresh conversation">New chat</button></header>
       <div class="today today-card" id="todayPlan"></div>
@@ -429,7 +426,6 @@ h1, h2, h3 { font-weight: 600; letter-spacing: -.012em; }
           <symbol id="i-quiz" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M6.3 6.3a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1"/><path d="M8 11.3v.1"/></symbol>
           <symbol id="i-pen" viewBox="0 0 16 16"><path d="M10.5 2.5l3 3L6 13H3v-3z"/></symbol>
           <symbol id="i-check" viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7"/></symbol>
-          <symbol id="i-topic" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2"/><circle cx="8" cy="8" r="6"/></symbol>
         </svg>
         <button data-cmd="review"><svg class="ico"><use href="#i-rev"/></svg>Review</button><span class="dot"></span>
         <button data-cmd="quiz"><svg class="ico"><use href="#i-quiz"/></svg>Quiz</button>
@@ -474,10 +470,8 @@ function examText(e) {
 const ago = d => d === 0 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`;
 const KIND = { review: 'review', lesson: 'new topic', drawing: 'drawing' };
 const prompts = {
-  review: (s, t) => `Review only ${t} in ${s}, 3 questions, following the review rules`,
-  lesson: (s, t) => `Learn ${t} in ${s}`,
-  drawing: (s, t) => `Give me a drawing task on ${t} in ${s}`,
-  saved: (s, t) => `Grade my drawing on ${t}`,
+  drawing: s => `Give me a drawing task in ${s} on the topic we are working on (if none yet, the one that needs it most)`,
+  saved: () => `I saved my drawing, grade it`,
 };
 
 // ---------- the rail ----------
@@ -549,26 +543,14 @@ function syncPlan() {
 document.getElementById('planBtn').addEventListener('click', () => { state.planOpen = !state.planOpen; syncPlan(); });
 
 const inDays = d => d === 0 ? 'today' : d === 1 ? 'tomorrow' : d < 0 ? `${-d} days ago` : `in ${d} days`;
-// ---------- the current topic (Study) ----------
-const topicKey = s => `study-topic-${s}`;
-function currentTopic(d = state.detail) {
-  if (!d) return null;
-  const name = store.get(topicKey(d.name));
-  return d.topics.find(t => t.topic === name) ?? null;
-}
+// ---------- the drawing button (Study) ----------
 const drawKey = s => `study-drawing-${s}`;
-function setTopic(subject, topic) { store.set(topicKey(subject), topic ?? ''); }
 function renderStudyBits() {
-  const d = state.detail, t = currentTopic();
-  const sel = document.getElementById('topicSel');
-  sel.innerHTML = `<option value="">Choose a topic…</option>` +
-    d.topics.map(x => `<option ${t && x.topic === t.topic ? 'selected' : ''}>${esc(x.topic)}</option>`).join('');
-  // One drawing action at a time: pick a topic → Draw it → (task given) I've saved it, grade it → back to Draw it.
-  const running = !!chatFor(d.name).running, drawing = t && store.get(drawKey(d.name)) === t.topic;
-  document.getElementById('drawBtns').innerHTML = !d.diagrams ? '' : `<span class="dot"></span>` + (
-    !t ? `<button data-pick-topic title="Pick the topic in the header first"><svg class="ico"><use href="#i-topic"/></svg>Choose a topic to draw</button>`
-    : drawing ? `<button class="go" data-draw="saved" ${running ? 'disabled' : ''} title="Ask the tutor to grade the diagram you saved"><svg class="ico"><use href="#i-check"/></svg>I've saved it, grade it</button>`
-    : `<button data-draw="drawing" ${running ? 'disabled' : ''} title="A drawing task in draw.io"><svg class="ico"><use href="#i-pen"/></svg>Draw it</button>`);
+  // One drawing action at a time: Draw it → (task given) I've saved it, grade it → back to Draw it.
+  const d = state.detail, running = !!chatFor(d.name).running, drawing = store.get(drawKey(d.name));
+  document.getElementById('drawBtns').innerHTML = !d.diagrams ? '' : `<span class="dot"></span>` + (drawing
+    ? `<button class="go" data-draw="saved" ${running ? 'disabled' : ''} title="Ask the tutor to grade the diagram you saved"><svg class="ico"><use href="#i-check"/></svg>I've saved it, grade it</button>`
+    : `<button data-draw="drawing" ${running ? 'disabled' : ''} title="A drawing task in draw.io, on what you are studying"><svg class="ico"><use href="#i-pen"/></svg>Draw it</button>`);
 }
 
 function renderDetail() {
@@ -599,9 +581,8 @@ async function reload() {
   if (state.current) await openSubject(state.current);
 }
 
-async function startStudy(subject, topic, text) {
+async function startStudy(subject, text) {
   if (subject !== state.current) await openSubject(subject);
-  if (topic) setTopic(subject, topic);
   setView();
   renderStudyBits();
   send(text);
@@ -678,7 +659,7 @@ function renderChat() {
   syncPlan();
   const name = state.current, c = name ? chatFor(name) : null;
   const atBottom = logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight < 60;
-  const welcome = `<div class="bubble tutor-msg">Press <b>Start</b> above for today's picks, choose a topic, or just ask.
+  const welcome = `<div class="bubble tutor-msg">Press <b>Start</b> above for today's picks, or just ask about any topic.
     I answer from your own lectures and show where, like <span class="cite">Wykład 2 [00:20:02]</span>.</div>`;
   const ready = state.list?.agentReady !== false ? '' :
     `<div class="bubble error">Can't find <b>${esc(state.list?.agent)}</b> on this computer. Install Claude Code and sign in, then reopen <code>study gui</code>.</div>`;
@@ -723,7 +704,6 @@ function renderChat() {
   document.querySelectorAll('[data-pick], #quick button').forEach(b => {
     if (!b.classList.contains('done')) b.disabled = running;
   });
-  document.querySelectorAll('[data-draw]').forEach(b => { b.disabled ||= !currentTopic(); });
   renderMic();
 }
 
@@ -1096,21 +1076,18 @@ logEl.addEventListener('click', e => {
   if (m.kg === 'guess') send(`I guessed that last one${kg.dataset.pid ? ` (the ${kg.dataset.pid} check)` : ''}, so don't count it as a check.`,
     { text: 'I guessed that one.' });
 });
-document.getElementById('topicSel').addEventListener('change', e => { setTopic(state.current, e.target.value); renderStudyBits(); });
 document.getElementById('subjects').addEventListener('click', e => {
   const b = e.target.closest('.subj'); if (b) openSubject(b.dataset.name);
 });
 document.querySelector('.work').addEventListener('click', async e => {
   const t = e.target, d = state.detail;
   const pick = t.closest('[data-pick]');
-  if (pick) { const p = state.list.plan.picks[+pick.dataset.pick]; if (p && !p.done) startStudy(p.subject, p.topic, p.prompt); return; }
+  if (pick) { const p = state.list.plan.picks[+pick.dataset.pick]; if (p && !p.done) startStudy(p.subject, p.prompt); return; }
   const dr = t.closest('[data-draw]');
   if (dr) {
-    const cur = currentTopic(); if (!cur) return;
-    store.set(drawKey(d.name), dr.dataset.draw === 'drawing' ? cur.topic : '');
-    send(prompts[dr.dataset.draw](d.name, cur.topic)); renderStudyBits(); return;
+    store.set(drawKey(d.name), dr.dataset.draw === 'drawing' ? '1' : '');
+    send(prompts[dr.dataset.draw](d.name)); renderStudyBits(); return;
   }
-  if (t.closest('[data-pick-topic]')) { const sel = document.getElementById('topicSel'); sel.focus(); try { sel.showPicker?.(); } catch {} return; }
 });
 document.getElementById('quick').addEventListener('click', e => {
   const b = e.target.closest('[data-cmd]'); if (!b) return;
