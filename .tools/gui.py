@@ -31,6 +31,7 @@ from studydata import (days_between, parse_exam, session_notes,  # noqa: F401
                        subject_names)
 
 PAGE = Path(__file__).resolve().parent / "gui" / "index.html"
+SCRIPTS = ("gsap.min.js", "motion.js")  # next to the page; nothing else in that folder is served
 RHYTHM_DAYS = 42
 
 
@@ -306,6 +307,8 @@ def make_handler(root, token):
             parts = [unquote(p) for p in url.path.strip("/").split("/") if p]
             if not parts:
                 return self._send(200, PAGE.read_text(encoding="utf-8"), "text/html; charset=utf-8")
+            if len(parts) == 2 and parts[0] == "gui" and parts[1] in SCRIPTS:
+                return self._send(200, (PAGE.parent / parts[1]).read_bytes(), "text/javascript; charset=utf-8")
             if parts == ["api", "subjects"]:
                 return self._json(dict(overview(root, today), today=today, root=str(root), agent=adapter.name,
                                        agentReady=adapter.available(),

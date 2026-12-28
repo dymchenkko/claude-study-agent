@@ -353,6 +353,6 @@ Ideas, issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.
 
 ## 📄 License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). The dashboard's animations use [GSAP](https://gsap.com) (`.tools/gui/gsap.min.js`), which is free under its own [standard license](https://gsap.com/standard-license).
 
 <p align="center"><sub>If this helped you study, a ⭐ helps other students find it.</sub></p>

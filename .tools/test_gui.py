@@ -1,8 +1,10 @@
 """Tests for the file readers behind `study gui`. Run: python3 .tools/test_gui.py"""
 
+import http.client
 import io
 import json
 import tempfile
+import threading
 import unittest
 import unittest.mock
 from pathlib import Path
@@ -185,6 +187,40 @@ class Page(unittest.TestCase):
             with self.assertRaisesRegex(store.NotSwitched, "study switch"):
                 gui.serve(tmp, open_browser=False)
             self.assertFalse((Path(tmp) / store.FILE).exists())
+
+
+class Scripts(unittest.TestCase):
+    """The page's own scripts are served with the token, and nothing else next to them is."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.server = gui.ThreadingHTTPServer(("127.0.0.1", 0), gui.make_handler(Path(tmp.name), "tok"))
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def get(self, path):
+        conn = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=5)
+        self.addCleanup(conn.close)
+        conn.request("GET", path)
+        r = conn.getresponse()
+        return r.status, r.getheader("Content-Type"), r.read()
+
+    def test_scripts_the_page_asks_for(self):
+        page = gui.PAGE.read_text(encoding="utf-8")
+        for name in gui.SCRIPTS:
+            self.assertIn(f"'{name}'", page)
+            status, ctype, body = self.get(f"/gui/{name}?t=tok")
+            self.assertEqual((status, ctype), (200, "text/javascript; charset=utf-8"))
+            self.assertEqual(body, (gui.PAGE.parent / name).read_bytes())
+
+    def test_needs_the_token(self):
+        self.assertEqual(self.get("/gui/motion.js")[0], 403)
+
+    def test_other_files_stay_private(self):
+        for path in ("/gui/index.html", "/gui/..%2Fgui.py", "/gui/../gui.py"):
+            self.assertEqual(self.get(f"{path}?t=tok")[0], 404)
 
 
 class TutorNote(unittest.TestCase):
