@@ -899,5 +899,13 @@ window.addEventListener('focus', reload);
 setView();
 reload();
 </script>
+<script>
+// Animations (motion.js, with GSAP). Loaded last and optional: the page works without them.
+for (const file of ['gsap.min.js', 'motion.js']) {
+  const s = document.createElement('script');
+  s.src = `/gui/${file}?t=${encodeURIComponent(token)}`; s.async = false;  // in this order
+  document.body.append(s);
+}
+</script>
 </body>
 </html>
