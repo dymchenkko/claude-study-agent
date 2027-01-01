@@ -46,6 +46,7 @@ import memory_cli  # noqa: E402  (standard library only)
 import planner   # noqa: E402  (standard library only)
 import store     # noqa: E402  (standard library only)
 import studydata  # noqa: E402  (standard library only)
+import listen    # noqa: E402  (standard library only)
 import voice     # noqa: E402  (standard library only)
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -401,6 +402,8 @@ def cmd_doctor():
            else "tesseract" if shutil.which("tesseract") else None)
     print(f"  {'ok ' if ocr else '-- '} {'OCR':<14} {'scanned PDFs':<22} " + (f"({ocr})" if ocr else
           "install: xcode-select --install  |  apt install tesseract-ocr tesseract-ocr-<lang>"))
+    print(f"  {'ok ' if listen.installed() else '-- '} {'tinyasr':<14} {'fast voice input (gui)':<22} "
+          + ("" if listen.installed() else "install: study setup  (needs Rust; until then: whisper)"))
     spoken = voice.Speaker().engine()
     print(f"  {'ok ' if spoken == 'voices' else '-- '} {'voices':<14} {'spoken replies (gui)':<22} "
           + ("" if spoken == "voices" else "install: study setup" + ("  (until then: macOS say)" if spoken else "")))
@@ -434,6 +437,7 @@ def cmd_setup(mode=None):
                                   "search_device": device}, indent=2) + "\n")
     print(f"Saved {CONFIG.relative_to(ROOT)}")
     install_whisper()
+    install_listening()
     install_voices()
     if mode == "off":
         print("The tutor will use Grep over converted/. Run `study setup` again any time to change.")
@@ -463,6 +467,17 @@ def install_whisper():
             return
     if not shutil.which("whisper-cli"):
         print("Note: whisper.cpp itself is missing: brew install whisper-cpp  (Linux: build whisper.cpp)")
+
+
+def install_listening():
+    """tinyasr, which writes down what the student says in study gui. Optional: whisper.cpp does it otherwise."""
+    if listen.installed():
+        return
+    try:
+        listen.install()
+        print("OK  listening: tinyasr (Polish and English) for talking to the tutor in study gui")
+    except RuntimeError as e:
+        print(f"Note: tinyasr is not set up ({e}). Talking to the tutor uses whisper.cpp instead, a little slower.")
 
 
 def install_voices():

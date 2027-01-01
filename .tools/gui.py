@@ -26,6 +26,7 @@ import planner
 import semantic
 import store
 import studydata as sd
+import listen
 import voice
 from studydata import (days_between, parse_exam, session_notes,  # noqa: F401
                        subject_names)
@@ -275,7 +276,8 @@ def make_handler(root, token):
     runs, lock = {}, threading.Lock()
     # the whisper model: this study folder's, else the one next to the code
     model = root / ".tools" / "models" / voice.MODEL.name
-    whisper, speaker = voice.Whisper(model if model.is_file() else voice.MODEL), voice.Speaker()
+    listener = listen.Listener(voice.Whisper(model if model.is_file() else voice.MODEL))
+    speaker = voice.Speaker()
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):  # keep the terminal quiet
@@ -312,7 +314,7 @@ def make_handler(root, token):
             if parts == ["api", "subjects"]:
                 return self._json(dict(overview(root, today), today=today, root=str(root), agent=adapter.name,
                                        agentReady=adapter.available(),
-                                       voice={"listen": whisper.available(), "speak": speaker.available()}))
+                                       voice={"listen": listener.available(), "speak": speaker.available()}))
             if len(parts) == 3 and parts[:2] == ["api", "subjects"]:
                 if parts[2] not in subject_names(root):
                     return self._json({"error": f"no subject {parts[2]}"}, 404)
@@ -346,8 +348,8 @@ def make_handler(root, token):
                 return self._write(url.path, body)
             if url.path == "/api/links":
                 return self._links(body)
-            if url.path == "/api/voice/warm":  # the mic was pressed: load whisper while the student speaks
-                whisper.warm()
+            if url.path == "/api/voice/warm":  # the mic was pressed: load the speech models while the student speaks
+                listener.warm()
                 speaker.warm()
                 return self._json({"ok": True})
             if url.path == "/api/speak":
@@ -411,7 +413,7 @@ def make_handler(root, token):
             return self._json({"ok": True, "saved": str(dest.relative_to(root / subject)), "name": dest.name})
 
         def _transcribe(self):
-            """POST /api/transcribe with the recording as the body: {"text"} from whisper.cpp, on this computer."""
+            """POST /api/transcribe with the recording as the body: {"text"}, made on this computer."""
             self.close_connection = True  # on an error the body may be left unread
             if not self._same_origin():
                 return self._json({"error": "requests must come from the study gui page"}, 403)
@@ -420,11 +422,11 @@ def make_handler(root, token):
                 return self._json({"error": "the recording is too long"}, 400)
             subject = parse_qs(urlparse(self.path).query).get("subject", [""])[0]
             vocab = ""
-            if subject in subject_names(root):  # the course's own terms help whisper spell them
+            if subject in subject_names(root):  # the course's own terms help it spell them
                 with store.opened(root) as m:
                     vocab = ", ".join(t["name"] for t in m.topics(subject))
             try:
-                text = whisper.transcribe(self.rfile.read(length), self.headers.get("Content-Type", ""), vocab)
+                text = listener.transcribe(self.rfile.read(length), self.headers.get("Content-Type", ""), vocab)
             except (ValueError, OSError, subprocess.TimeoutExpired) as e:
                 return self._json({"error": str(e) or "couldn't transcribe the recording"}, 400)
             return self._json({"text": text})
@@ -506,7 +508,7 @@ def make_handler(root, token):
                 if reply.strip():  # failed or empty runs are not a study session
                     save_transcript(root, subject, prompt, reply)
 
-    Handler.whisper, Handler.speaker = whisper, speaker
+    Handler.listener, Handler.speaker = listener, speaker
     return Handler
 
 
@@ -548,6 +550,6 @@ def serve(root, port=0, open_browser=True):
     except KeyboardInterrupt:
         print("\nStopped.")
     finally:
-        handler.whisper.close()  # the warm whisper-server and speech helper go with the page
+        handler.listener.close()  # the warm speech helpers go with the page
         handler.speaker.close()
         server.server_close()

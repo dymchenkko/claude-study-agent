@@ -43,7 +43,7 @@
 | **Trust** | Checks its own questions | Every quiz and mock-exam question is re-answered from its cited page before you see it; wrong, ambiguous or give-away questions are dropped. Grades the content, not length or confidence, and doesn't give in when you just insist. |
 | **Exams** | Mock exams in your format | Quizzes and full mock exams that match your course's real exam, with a weak-spot report and revision plan. |
 | **Recordings** | Transcribes lectures locally | Video and audio become timestamped text with whisper.cpp, on your machine. Paste a lecture link and it downloads it. |
-| **Voice** | Talk to it, it talks back | Click the mic in `study gui` and just speak: it notices when you stop, writes it down and the tutor answers out loud, in Polish or English. All on your machine (whisper.cpp + local voices). |
+| **Voice** | Talk to it, it talks back | Click the mic in `study gui` and just speak: it notices when you stop, writes it down and the tutor answers out loud, in Polish or English. All on your machine (tinyasr or whisper.cpp + local voices). |
 | **Dashboard** | A study notebook in your browser | `study gui`: chat with the tutor, today's 10-minute plan with focus mode for close tests. |
 | **Search** | Finds things by meaning and exact words | Optional offline hybrid search (embeddings + BM25): a question in Polish finds the English slide, and an exact term or formula name still comes first. Scanned PDFs are read with OCR. |
 | **Daily brief** | Tells you where you stand | Opening Claude Code shows your reviews due, weakest topic and next deadline, in one short block. |
@@ -75,7 +75,7 @@ It also works for anyone who has to learn a pile of documents for a test: PhD qu
 - **Tutor chat** for the subject you pick, with citations from your lectures. Drop in lecture files to add them, or screenshots to ask about them. **New chat** starts fresh; long chats restart on their own and carry the last messages over.
 - **Today:** about 10 minutes of picks across all subjects, the same list as `/today` and `study plan`.
 - **Focus:** a test or exam within 14 days (homework 7, lab 3) puts that subject in focus: it gets today's picks and the others wait.
-- **Voice:** click the mic once and talk. After a short pause it sends what you said; the tutor answers out loud and then listens again. Click the mic while it talks to cut in, or press Esc to stop. Speech recognition (whisper.cpp) and the voices (Gosia for Polish, Kristin for English) run on your machine; `study setup` installs them.
+- **Voice:** click the mic once and talk. After a short pause it sends what you said; the tutor answers out loud and then listens again. Click the mic while it talks to cut in, or press Esc to stop. Speech recognition ([tinyasr](https://github.com/dkaraush/tinyasr), or whisper.cpp when it isn't installed) and the voices (Gosia for Polish, Kristin for English) run on your machine; `study setup` installs them.
 - **Light on your plan limits:** the tutor here runs on Sonnet and loads only the study folder's own settings. `STUDY_TUTOR_MODEL=opus` changes the model.
 - **Optional:** with [Claude in Chrome](https://claude.com/chrome) the tutor can look at a course page in your browser. It never submits anything unless you ask.
 
@@ -172,6 +172,7 @@ pip install markitdown                            # PPTX / DOCX / XLSX
 - **Linux:** `apt install poppler-utils ffmpeg`, `pip install yt-dlp`, and build whisper.cpp.
 - **Diagrams (UML, ER…), only if a subject needs them:** `brew install --cask drawio`, or the VS Code "Draw.io Integration" extension, or nothing (the browser). The tutor asks once, when a subject first needs a diagram. `study draw <Subject> <name>` opens `<Subject>/diagrams/<name>.drawio`: you draw and save, and the tutor reads the file back and grades it.
 - **OCR for scanned PDFs:** on macOS nothing to install beyond `xcode-select --install`. On Linux: `apt install tesseract-ocr` plus a language pack (e.g. `tesseract-ocr-pol`), and set `STUDY_OCR_LANGS=pol+eng`.
+- **tinyasr**, optional, for talking to the tutor (≈70 MB, Polish and English): writes down an answer in about 0.1 s on an Apple chip, where Whisper takes about 1.5 s. `study setup` builds it from source, so it needs git and Rust (`brew install rust`). Without it, Whisper is used.
 - **Whisper model** for recordings and voice (≈575 MB) and the **tutor's voices** (≈60 MB): `study setup` downloads both, checksum-verified (the model from Hugging Face, the voices from GitHub). The voices are Piper voices run by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0): Gosia (CC0) and Kristin (public domain), on macOS, Linux and Windows. Without them a Mac falls back to its built-in `say`.
 </details>
 
@@ -261,7 +262,7 @@ An open-source AI tutor for university courses, built as a set of [Claude Code](
 <details>
 <summary><b>Can I talk to the tutor instead of typing?</b></summary>
 
-Yes. In `study gui`, click the mic once and speak. It detects when you stop talking, transcribes your answer locally with whisper.cpp and sends it; the tutor's reply is read aloud sentence by sentence while it is still being written, then it listens again. Citations, formulas and tables stay on the screen instead of being read out. It speaks Polish (Gosia) and English (Kristin); a hesitant answer ("chyba", "I think") still counts as a guess. Speech never leaves your computer: only the text goes to the tutor.
+Yes. In `study gui`, click the mic once and speak. It detects when you stop talking, transcribes your answer locally with tinyasr (or whisper.cpp) and sends it; the tutor's reply is read aloud sentence by sentence while it is still being written, then it listens again. Citations, formulas and tables stay on the screen instead of being read out. It speaks Polish (Gosia) and English (Kristin); a hesitant answer ("chyba", "I think") still counts as a guess. Speech never leaves your computer: only the text goes to the tutor.
 </details>
 
 <details>

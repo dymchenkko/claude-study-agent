@@ -14,6 +14,7 @@
 .tools/models/
 .tools/llama/
 .tools/tts/
+.tools/asr/
 .tools/.venv/
 .tools/index/
 .tools/config.json
