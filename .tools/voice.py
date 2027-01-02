@@ -1,6 +1,6 @@
 """Voice for `study gui`: talk to the tutor and hear it answer. Everything here runs on this computer.
 
-Speech to text: whisper.cpp with the model /ingest already uses. A `whisper-server` is started on the first
+Speech to text: tinyasr (listen.py) when it is set up, else this file's whisper.cpp with the model /ingest already uses. A `whisper-server` is started on the first
 press of the mic and kept warm, so each answer takes about half a second instead of reloading the model;
 if it can't start, `whisper-cli` does the same job a little slower.
 Text to speech: two neural voices, Gosia (Polish) and Kristin (English), Piper voice models run by sherpa-onnx.
@@ -60,6 +60,26 @@ AUDIO_EXT = {"audio/webm": ".webm", "audio/ogg": ".ogg", "audio/mp4": ".m4a", "a
 
 # ---------- speech to text ----------
 
+def check_clip(data):
+    if not data:
+        raise ValueError("the recording is empty")
+    if len(data) > MAX_CLIP:
+        raise ValueError("the recording is too long")
+
+
+def to_wav(data, ctype, folder):
+    """The recorded clip (any format ffmpeg reads) as a 16 kHz mono WAV file in `folder`."""
+    check_clip(data)
+    src = Path(folder) / ("clip" + AUDIO_EXT.get(ctype.split(";")[0].strip(), ".webm"))
+    wav = Path(folder) / "speech16k.wav"  # never the name of the clip itself, which may be a .wav
+    src.write_bytes(data)
+    done = subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(src), "-ar", "16000", "-ac", "1",
+                           "-c:a", "pcm_s16le", str(wav)], capture_output=True, timeout=60)
+    if done.returncode or not wav.is_file():
+        raise ValueError("couldn't read the recording")
+    return wav
+
+
 class Whisper:
     def __init__(self, model=MODEL):
         self.model = Path(model)
@@ -95,20 +115,11 @@ class Whisper:
     def transcribe(self, data, ctype="", vocab=""):
         """Text of a recorded clip (any format ffmpeg reads). `vocab`: course terms (the subject's topics), so
         whisper writes "NOR gate", not "Norgate". Raises ValueError on a bad clip."""
-        if not data:
-            raise ValueError("the recording is empty")
-        if len(data) > MAX_CLIP:
-            raise ValueError("the recording is too long")
+        check_clip(data)
         if not self.available():
             raise ValueError("voice input needs ffmpeg, whisper.cpp and the whisper model: run study setup")
         with tempfile.TemporaryDirectory() as tmp:
-            src = Path(tmp) / ("clip" + AUDIO_EXT.get(ctype.split(";")[0].strip(), ".webm"))
-            wav = Path(tmp) / "clip.wav"
-            src.write_bytes(data)
-            done = subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(src), "-ar", "16000", "-ac", "1",
-                                   str(wav)], capture_output=True, timeout=60)
-            if done.returncode or not wav.is_file():
-                raise ValueError("couldn't read the recording")
+            wav = to_wav(data, ctype, tmp)
             port = self._server()
             if port:
                 try:

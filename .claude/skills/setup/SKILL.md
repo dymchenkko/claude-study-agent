@@ -26,11 +26,12 @@ argument-hint: "[auto|cpu|off]"
 3. Ask me one short question: which mode (recommended first; accept the argument if given). Also offer to install
    the missing tools; show the exact commands from the report and run them only after I agree.
 4. Run `~/Study/.tools/study setup --mode <mode>` in the background (first time ~2–4 min, no Python packages:
-   the whisper model 575 MB for recordings and voice, the tutor's voices ~60 MB, and for search llama.cpp
+   the whisper model 575 MB for recordings and voice, tinyasr ~70 MB for fast voice input (built from source, needs
+   Rust: offer `brew install rust`; without it whisper is used), the tutor's voices ~60 MB, and for search llama.cpp
    ~15 MB + a 310 MB model). When done, show the `OK` lines (device, timing, voices). A `Note:` line means one
    optional part failed (often the network): say which, and that rerunning `study setup` later retries it.
    If it says `.tools/.venv` is no longer used, offer to delete it (~1 GB, the old PyTorch setup).
-5. If `whisper-cli` is still missing, offer `brew install whisper-cpp` (recordings and talking to the tutor need it).
+5. If `whisper-cli` is still missing, offer `brew install whisper-cpp` (recordings need it, and talking to the tutor when tinyasr is not installed).
 6. If no subject exists, ask for the subject name and exam date, run `~/Study/.tools/study new "<Subject>"`,
    and fill in the date and exam format in its `CLAUDE.md` from what I tell you.
 7. End with the next action: drop files into `<Subject>/materials/`, then `/ingest <Subject>`, then `/today`.
